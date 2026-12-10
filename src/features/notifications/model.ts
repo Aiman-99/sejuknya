@@ -1,4 +1,5 @@
 // Pure helpers for the notifications UI (unit-tested).
+import type { CSSProperties } from 'react';
 import { waLink } from '../../lib/whatsapp';
 import type { Notification, NotificationAudience, NotificationStatus } from '../../types/domain';
 
@@ -49,4 +50,21 @@ export function splitNotifications(ns: readonly Notification[]): { current: Noti
 export function linkFor(n: Pick<Notification, 'deep_link' | 'recipient_phone' | 'message'>): string | null {
   if (n.deep_link && n.deep_link.startsWith('https://wa.me/')) return n.deep_link;
   return waLink(n.recipient_phone, n.message);
+}
+
+const GAP = 8; // px from the viewport edges
+const PANEL_W = 352; // 22rem on sm+ screens
+const SM = 640;
+
+/**
+ * Where the panel goes (position: fixed, rendered in a portal on <body> so the
+ * header's backdrop-filter cannot become its containing block).
+ *   < 640px: full width under the header (left/right 8px).
+ *   >= 640px: 22rem wide under the bell, right-aligned to it, clamped to the viewport.
+ */
+export function panelPosition(button: DOMRect, headerBottom: number, viewportW: number): CSSProperties {
+  if (viewportW < SM) return { top: headerBottom + GAP, left: GAP, right: GAP };
+  const width = Math.min(PANEL_W, viewportW - 2 * GAP);
+  const left = Math.min(Math.max(button.right - width, GAP), viewportW - GAP - width);
+  return { top: button.bottom + GAP, left, width };
 }

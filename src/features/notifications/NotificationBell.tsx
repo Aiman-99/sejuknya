@@ -4,14 +4,15 @@
 // marks it read (mark_notification -> 'sent', i.e. acknowledged in-app).
 // Renders nothing for other roles, so Layout can include it unconditionally.
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router';
 import { useActor } from '../../app/actor';
 import { formatMyt } from '../../lib/dates';
 import { listManagerInbox, markNotification, type ManagerInboxItem } from './api';
+import { panelPosition } from './model';
 
 const POLL_MS = 60_000;
-
 export function NotificationBell() {
   const actor = useActor();
   if (actor.role !== 'manager') return null;
@@ -26,6 +27,8 @@ function ManagerBell() {
   const [nonce, setNonce] = useState(0);
   const location = useLocation();
   const wrapRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<CSSProperties | null>(null);
   const menuId = useId();
 
   const refresh = useCallback(() => setNonce((n) => n + 1), []);
@@ -56,18 +59,38 @@ function ManagerBell() {
     };
   }, [refresh]);
 
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const btn = wrapRef.current;
+      if (!btn) return;
+      const header = btn.closest('header');
+      const r = btn.getBoundingClientRect();
+      setPos(panelPosition(r, header ? header.getBoundingClientRect().bottom : r.bottom, window.innerWidth));
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (wrapRef.current?.contains(t) || panelRef.current?.contains(t)) return;
+      setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
-    document.addEventListener('mousedown', onDown);
+    document.addEventListener('pointerdown', onDown);
     document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('pointerdown', onDown);
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
@@ -105,73 +128,83 @@ function ManagerBell() {
         )}
       </button>
 
-      {open && (
-        <div
-          id={menuId}
-          role="region"
-          aria-label="Jobs completed, awaiting review"
-          className="absolute right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white shadow-lg"
-        >
-          <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2">
-            <p className="text-sm font-semibold text-slate-900">Jobs completed</p>
-            {inbox && inbox.items.length > 0 && (
-              <button
-                type="button"
-                onClick={() => markRead(inbox.items.map((i) => i.id))}
-                className="rounded px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50"
-              >
-                Mark all read
-              </button>
-            )}
-          </div>
-          {inbox === null ? (
-            <p className="px-3 py-4 text-sm text-slate-500">Loading…</p>
-          ) : inbox.error && inbox.items.length === 0 ? (
-            <div role="alert" className="px-3 py-4 text-sm text-red-800">
-              Could not load notifications.{' '}
-              <button type="button" onClick={refresh} className="font-medium underline">
-                Retry
-              </button>
+      {open &&
+        pos &&
+        createPortal(
+          <div
+            ref={panelRef}
+            id={menuId}
+            role="region"
+            aria-label="Jobs completed, awaiting review"
+            style={pos}
+            className="fixed z-50 flex max-h-[70vh] flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2">
+              <p className="text-sm font-semibold text-slate-900">Jobs completed{count > 0 ? ` (${count})` : ''}</p>
+              {inbox && inbox.items.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => markRead(inbox.items.map((i) => i.id))}
+                  className="rounded px-2 py-1.5 text-xs font-medium text-brand-700 hover:bg-brand-50"
+                >
+                  Mark all read
+                </button>
+              )}
             </div>
-          ) : inbox.items.length === 0 ? (
-            <p className="px-3 py-4 text-sm text-slate-500">No unread job completions.</p>
-          ) : (
-            <ul className="max-h-96 divide-y divide-slate-100 overflow-auto">
-              {inbox.items.map((i) => {
-                const flagged = /Flags:\s*\n-/.test(i.message);
-                return (
-                  <li key={i.id}>
-                    <Link
-                      to={i.order_no ? `/manager/orders/${encodeURIComponent(i.order_no)}` : '/manager'}
-                      onClick={() => {
-                        markRead([i.id]);
-                        setOpen(false);
-                      }}
-                      className="block px-3 py-2.5 hover:bg-slate-50"
-                    >
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-sm font-semibold text-slate-900">{i.order_no ?? 'Order'}</span>
-                        {flagged && (
-                          <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-800 ring-1 ring-red-200 ring-inset">
-                            Flagged
+            <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
+              {inbox === null ? (
+                <p className="px-3 py-4 text-sm text-slate-500">Loading…</p>
+              ) : inbox.error && inbox.items.length === 0 ? (
+                <div role="alert" className="px-3 py-4 text-sm text-red-800">
+                  Could not load notifications.{' '}
+                  <button type="button" onClick={refresh} className="font-medium underline">
+                    Retry
+                  </button>
+                </div>
+              ) : inbox.items.length === 0 ? (
+                <p className="px-3 py-4 text-sm text-slate-500">No new completed jobs.</p>
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {inbox.items.map((i) => {
+                    const flagged = /Flags:\s*\n-/.test(i.message);
+                    return (
+                      <li key={i.id}>
+                        <Link
+                          to={i.order_no ? `/manager/orders/${encodeURIComponent(i.order_no)}` : '/manager'}
+                          onClick={() => {
+                            markRead([i.id]);
+                            setOpen(false);
+                          }}
+                          className="block min-w-0 px-3 py-3 break-words hover:bg-slate-50"
+                        >
+                          <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                            <span className="font-mono text-sm font-semibold text-slate-900">{i.order_no ?? 'Order'}</span>
+                            {flagged && (
+                              <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-800 ring-1 ring-red-200 ring-inset">
+                                Flagged
+                              </span>
+                            )}
                           </span>
-                        )}
-                      </span>
-                      <span className="block truncate text-sm text-slate-700">{i.customer_name ?? ''}</span>
-                      <span className="block text-xs text-slate-500">{formatMyt(i.created_at)}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {inbox && inbox.total > inbox.items.length && (
-            <p className="border-t border-slate-100 px-3 py-2 text-xs text-slate-500">
-              Showing {inbox.items.length} of {inbox.total}.
-            </p>
-          )}
-        </div>
-      )}
+                          {i.customer_name && <span className="block text-sm text-slate-800">{i.customer_name}</span>}
+                          <span className="block text-xs text-slate-500">
+                            {i.technician_name ? `Technician ${i.technician_name} · ` : ''}
+                            {formatMyt(i.created_at)}
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+            {inbox && inbox.total > inbox.items.length && (
+              <p className="border-t border-slate-100 px-3 py-2 text-xs text-slate-500">
+                Showing {inbox.items.length} of {inbox.total}.
+              </p>
+            )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

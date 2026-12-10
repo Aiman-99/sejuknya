@@ -8,6 +8,7 @@ import {
   ManagerOrdersRoute,
   ManagerQueueRoute,
 } from '../features/admin/routes';
+import { AskAiRoute } from '../features/ai/routes';
 import { TechJobRoute, TechJobsRoute } from '../features/technician/routes';
 import { NotFound, RoleHome } from './RoleHome';
 import { Layout } from './Layout';
@@ -30,7 +31,7 @@ export const routes: RouteObject[] = [
       { path: 'manager/orders/:orderNo', element: <ManagerDetailRoute /> },
       // Owned by sejuk-dashboard and sejuk-ai-ops.
       { path: 'manager/dashboard', element: <Placeholder title="KPI dashboard" owner="sejuk-dashboard" /> },
-      { path: 'manager/ask', element: <Placeholder title="Ask AI" owner="sejuk-ai-ops" /> },
+      { path: 'manager/ask', element: <AskAiRoute /> },
       { path: '*', element: <NotFound /> },
     ],
   },

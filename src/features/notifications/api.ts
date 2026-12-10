@@ -35,6 +35,7 @@ export interface ManagerInboxItem {
   message: string;
   order_no: string | null;
   customer_name: string | null;
+  technician_name: string | null;
   order_status: OrderStatus | null;
 }
 
@@ -43,14 +44,14 @@ interface InboxRow {
   order_id: Uuid;
   created_at: string;
   message: string;
-  orders: { order_no: string; customer_name: string; status: OrderStatus } | null;
+  orders: { order_no: string; customer_name: string; status: OrderStatus; technicians: { name: string } | null } | null;
 }
 
 /** Pending job_done notifications for the manager audience (newest first). */
 export async function listManagerInbox(limit = 20): Promise<{ items: ManagerInboxItem[]; total: number }> {
   const { data, error, count } = await supabase
     .from('notifications')
-    .select('id, order_id, created_at, message, orders(order_no, customer_name, status)', { count: 'exact' })
+    .select('id, order_id, created_at, message, orders(order_no, customer_name, status, technicians(name))', { count: 'exact' })
     .eq('audience', 'manager')
     .eq('event', 'job_done')
     .eq('status', 'pending')
@@ -67,7 +68,14 @@ export async function listManagerInbox(limit = 20): Promise<{ items: ManagerInbo
       message: r.message,
       order_no: r.orders?.order_no ?? null,
       customer_name: r.orders?.customer_name ?? null,
+      technician_name: r.orders?.technicians?.name ?? technicianFromMessage(r.message),
       order_status: r.orders?.status ?? null,
     })),
   };
+}
+
+/** Fallback: "Technician: Ali" (0005 text) or "completed by Ali at" (0002 text). */
+export function technicianFromMessage(message: string): string | null {
+  const m = /^Technician: (.+)$/m.exec(message) ?? / completed by (.+?) at /.exec(message);
+  return m && m[1].trim() !== '-' ? m[1].trim() : null;
 }
