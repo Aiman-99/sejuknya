@@ -70,9 +70,40 @@ export function resolveAiRange(
   return { label, from: r.from, to: r.to, description: r.description };
 }
 
-/** "Last week = 30 Nov – 6 Dec 2026" */
-export const rangeHeadline = (r: ResolvedAiRange): string =>
-  r.label === 'all_time' ? 'Period = all time' : `${HUMAN_LABEL[r.label]} = ${r.description}`;
+export const HUMAN_LABEL_MS: Record<AiRangeLabel, string> = {
+  today: 'Hari ini',
+  yesterday: 'Semalam',
+  this_week: 'Minggu ini',
+  last_week: 'Minggu lepas',
+  this_month: 'Bulan ini',
+  last_month: 'Bulan lepas',
+  last_7_days: '7 hari lepas',
+  last_30_days: '30 hari lepas',
+  all_time: 'Semua masa',
+  custom: 'Tempoh',
+};
+
+export type AnswerLang = 'en' | 'ms';
+
+/** "Last week = 30 Nov – 6 Dec 2026" (or "Minggu lepas = …" for Malay questions). */
+export const rangeHeadline = (r: ResolvedAiRange, lang: AnswerLang = 'en'): string => {
+  const labels = lang === 'ms' ? HUMAN_LABEL_MS : HUMAN_LABEL;
+  return r.label === 'all_time' ? `${labels.all_time}` : `${labels[r.label]} = ${r.description}`;
+};
+
+const MALAY_MARKERS = new Set([
+  'berapa', 'siapa', 'apa', 'mana', 'bila', 'kenapa', 'bagaimana', 'minggu', 'bulan', 'hari', 'ini', 'lepas', 'lalu',
+  'semalam', 'juruteknik', 'siap', 'disiapkan', 'siapkan', 'kerja', 'yang', 'paling', 'banyak', 'jumlah', 'untuk',
+  'dalam', 'tak', 'tidak', 'ada', 'sudah', 'dah', 'belum', 'pesanan', 'tempahan', 'boleh', 'saya', 'tunjuk', 'senarai',
+]);
+
+/** Crude heuristic: ≥ 2 Malay function words and more Malay than English markers. */
+export function detectLang(text: string): AnswerLang {
+  const words = text.toLowerCase().match(/[a-z]+/g) ?? [];
+  const ms = words.filter((w) => MALAY_MARKERS.has(w)).length;
+  const en = words.filter((w) => ['what', 'which', 'how', 'who', 'many', 'the', 'did', 'were', 'was', 'week', 'month', 'today', 'jobs'].includes(w)).length;
+  return ms >= 2 && ms > en ? 'ms' : 'en';
+}
 
 /** Lines for the system prompt so the model can map words to labels and pick custom dates. */
 export function dateContext(now: Date): string {

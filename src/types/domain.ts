@@ -343,7 +343,7 @@ export interface TransitionOrderArgs {
 
 export interface CompleteJobAttachmentInput {
   storage_path: string;
-  kind?: Exclude<AttachmentKind, 'receipt'>; // default 'photo'
+  kind?: Exclude<AttachmentKind, 'receipt'>; // default 'photo'; 'receipt' is rejected (SJ004)
   mime?: string;
   size_bytes?: number;
 }
@@ -379,7 +379,7 @@ export interface AddAttachmentArgs {
   p_actor_role: ActorRole;
   p_actor_name: string;
   p_storage_path: string;
-  p_kind?: AttachmentKind;
+  p_kind?: Exclude<AttachmentKind, 'receipt'>; // 'receipt' rejected (SJ004) since 0008
   p_mime?: string | null;
   p_size_bytes?: number | null;
 }
@@ -391,13 +391,20 @@ export interface RecordPaymentArgs {
   p_actor_name: string;
   p_amount: string | number;
   p_method: PaymentMethod;
+  /** An existing, unused receipt of this order (one receipt per payment). */
   p_receipt_attachment_id?: Uuid | null;
+  /** Or upload path of the receipt (orders/<order_id>/<file>); creates the receipt row. 0008. */
+  p_receipt_storage_path?: string | null;
+  p_receipt_mime?: string | null;
 }
 
 /** Returns Notification. */
 export interface MarkNotificationArgs {
   p_notification_id: Uuid;
-  p_status?: NotificationStatus; // default 'sent'
+  p_status?: NotificationStatus; // default 'sent'; 'pending' rejected (SJ004); sent is final
+  /** Optional (0008). When given, the DB checks the actor may act on that audience. */
+  p_actor_role?: ActorRole | null;
+  p_actor_name?: string | null;
 }
 
 // ---------------------------------------------------------------------------

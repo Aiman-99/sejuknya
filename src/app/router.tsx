@@ -9,10 +9,10 @@ import {
   ManagerQueueRoute,
 } from '../features/admin/routes';
 import { AskAiRoute } from '../features/ai/routes';
+import { DashboardRoute } from '../features/dashboard/routes';
 import { TechJobRoute, TechJobsRoute } from '../features/technician/routes';
 import { NotFound, RoleHome } from './RoleHome';
 import { Layout } from './Layout';
-import { Placeholder } from './Placeholder';
 
 export const routes: RouteObject[] = [
   {
@@ -30,7 +30,7 @@ export const routes: RouteObject[] = [
       { path: 'manager/orders', element: <ManagerOrdersRoute /> },
       { path: 'manager/orders/:orderNo', element: <ManagerDetailRoute /> },
       // Owned by sejuk-dashboard and sejuk-ai-ops.
-      { path: 'manager/dashboard', element: <Placeholder title="KPI dashboard" owner="sejuk-dashboard" /> },
+      { path: 'manager/dashboard', element: <DashboardRoute /> },
       { path: 'manager/ask', element: <AskAiRoute /> },
       { path: '*', element: <NotFound /> },
     ],

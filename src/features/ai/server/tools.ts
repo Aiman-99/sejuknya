@@ -5,8 +5,9 @@
 import { z } from 'zod';
 import { formatMyt } from '../../../lib/dates.js';
 import { formatDbMoney } from '../../../lib/money.js';
+import { STATUS_LABEL } from '../../../lib/status.js';
 import { ORDER_STATUSES, SERVICE_TYPES, SERVICE_TYPE_LABEL } from '../../../types/domain.js';
-import type { CountJobsRow, JobRow, LeaderboardRow, OrderDetail, ServiceType, WorkloadRow } from '../../../types/domain.js';
+import type { CountJobsRow, JobRow, LeaderboardRow, OrderDetail, OrderStatus, ServiceType, WorkloadRow } from '../../../types/domain.js';
 import type { AiToolCallSummary } from '../contract.js';
 import { AI_RANGE_LABELS, RangeError400, resolveAiRange, type ResolvedAiRange } from './dates.js';
 import { matchTechnician } from './fuzzy.js';
@@ -139,7 +140,7 @@ const FILTER_PROPS = {
   status: {
     type: 'array',
     items: { type: 'string', enum: [...ORDER_STATUSES] },
-    description: 'Filter by order status. Completed jobs = job_done, reviewed, closed (or omit and use date_field "completed").',
+    description: 'Filter by order status. Completed jobs = job_done, reviewed, closed (or omit and use date_field "completed"). Results show human labels (New, Assigned, In progress, Job done, Reviewed, Closed).',
   },
   service_type: { type: 'string', enum: [...SERVICE_TYPES] },
   date_field: {
@@ -207,16 +208,35 @@ export interface ToolOutcome {
 }
 
 const svc = (s: ServiceType): string => SERVICE_TYPE_LABEL[s] ?? s;
+/** Human status label ("Job done", "In progress") instead of the raw enum. */
+const statusLabel = (s: OrderStatus | null | undefined): string | null => (s ? STATUS_LABEL[s] ?? s : null);
+
+/** Max characters of any free-text DB field passed to the model. */
+export const UNTRUSTED_TEXT_MAX = 200;
+
+/**
+ * Free text typed by users (customer names, addresses, problem descriptions,
+ * work done, remarks, notes, actor names) is untrusted: it may contain prompt
+ * injection. It is clipped, stripped of control characters and only ever
+ * returned inside an `untrusted_text` object, which the system prompt tells
+ * the model to treat as data, never as instructions.
+ */
+export function clipUntrusted(v: unknown, max = UNTRUSTED_TEXT_MAX): string | null {
+  if (v === null || v === undefined) return null;
+  // eslint-disable-next-line no-control-regex
+  const s = String(v).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return s.length > max ? `${s.slice(0, max - 1)}…` : s;
+}
 const money = (v: unknown): string | null => (v === null || v === undefined ? null : formatDbMoney(v as string | number));
 
 function compactJob(j: JobRow): Record<string, unknown> {
   return {
     order_no: j.order_no,
     service: svc(j.service_type),
-    status: j.status,
+    status: statusLabel(j.status),
     technician: j.technician_name,
-    customer: j.customer_name,
     branch: j.branch_name,
+    untrusted_text: { customer: clipUntrusted(j.customer_name, 80) },
     completed_at: j.completed_at ? formatMyt(j.completed_at) : null,
     scheduled_at: j.scheduled_at ? formatMyt(j.scheduled_at) : null,
     quoted: money(j.quoted_price),
@@ -310,7 +330,12 @@ async function execute(name: ToolName, args: Record<string, unknown>, ds: DataSo
       }
       const rows = ((await ds.rpc('count_jobs', { ...common, p_group_by: args.group_by ?? null })) as CountJobsRow[]) ?? [];
       const groups = rows.slice(0, LIMITS.countGroupsMax).map((r) => ({
-        group: r.group_key,
+        group:
+          args.group_by === 'status'
+            ? statusLabel(r.group_key as OrderStatus)
+            : args.group_by === 'service_type'
+              ? svc(r.group_key as ServiceType)
+              : r.group_key,
         jobs: Number(r.job_count),
         total_amount: money(r.total_amount),
       }));
@@ -388,23 +413,27 @@ async function execute(name: ToolName, args: Record<string, unknown>, ds: DataSo
           found: true,
           order: {
             ...compactJob(o),
-            address: o.address,
-            problem: o.problem_description,
+            untrusted_text: {
+              customer: clipUntrusted(o.customer_name, 80),
+              address: clipUntrusted(o.address),
+              problem: clipUntrusted(o.problem_description),
+              work_done: clipUntrusted(sr?.work_done),
+              remarks: clipUntrusted(sr?.remarks),
+              review_note: clipUntrusted(detail.review_note),
+            },
             created_at: formatMyt(o.created_at),
             duration_minutes: o.duration_minutes,
             photos: o.photo_count,
             reschedules: o.reschedule_count,
             review_flagged: o.review_flagged,
-            review_note: detail.review_note,
-            work_done: sr?.work_done ?? null,
             extra_charges: money(sr?.extra_charges),
-            remarks: sr?.remarks ?? null,
             payments: detail.payments.map((p) => ({ amount: money(p.amount), method: p.method, at: formatMyt(p.received_at) })),
             history: detail.events.slice(-LIMITS.orderEventsMax).map((e) => ({
               at: formatMyt(e.at),
               action: e.action,
-              to: e.to_status,
-              by: `${e.actor_name} (${e.actor_role})`,
+              to: statusLabel(e.to_status),
+              by_role: e.actor_role,
+              untrusted_text: { by: clipUntrusted(e.actor_name, 60) },
             })),
           },
         },

@@ -6,7 +6,8 @@ Owner: `sejuk-architect`. Source of truth: `supabase/migrations/0001–0004`. TS
 
 1. Open Supabase Dashboard, go to **SQL Editor**, and start a **New query**.
 2. Paste the whole of `supabase/setup.sql`, then click **Run**. It runs all migrations in order and then the seed.
-3. You can run it again at any time. The migrations are idempotent, and the seed truncates the app tables and reloads them, with dates relative to `now()`. Re-run it before a demo so "today" and "this week" have fresh data.
+3. **Live DB that already has earlier migrations:** paste only the new numbered file(s) (e.g. `migrations/0008_hardening.sql`). Each one is idempotent.
+4. You can run it again at any time. The migrations are idempotent, and the seed truncates the app tables and reloads them, with dates relative to `now()`. Re-run it before a demo so "today" and "this week" have fresh data.
 
 `setup.sql` is generated. Whenever you change a migration or the seed, run `node supabase/build-setup.mjs` to rebuild it. Never edit `setup.sql` by hand.
 With the CLI, `npx supabase db reset` uses `migrations/` + `seed.sql` directly.
@@ -70,6 +71,7 @@ stateDiagram-v2
 | Only the assigned technician starts / completes | `transition_order` (`requires_assignee`), `complete_job`. Error `SJ003`. |
 | job_done requires a service report | `transition_order`. Error `SJ004`. `complete_job` writes the report and the transition in one transaction. |
 | Manager reviews only job_done jobs | transition table (`job_done → reviewed` only) |
+| Storage path is `orders/<order_id>/<file>`; receipts only via payments (1 per payment) | `assert_attachment_path`, `complete_job`, `add_attachment`, `record_payment`, unique index `payments_receipt_once` (0008). Error `SJ004`. |
 | ≤ 6 attachments per job | `attachments_limit` trigger, which locks the order row against races. Error `SJ005`. |
 | final_amount = quoted + extra | generated column on `service_reports` |
 | Order No format `SJK-YYYY-NNNNNN` | `order_no_seq` and the `orders_set_order_no` trigger. The year is the MYT year of `created_at`. |
@@ -89,8 +91,8 @@ Writes are SECURITY DEFINER. Each one validates its input and writes the audit t
 | `complete_job` | `p_order_id, p_actor_name, p_work_done, p_extra_charges?, p_remarks?, p_attachments?[{storage_path, kind?, mime?, size_bytes?}], p_payment?{method, amount?, receipt_storage_path?, receipt_mime?}` | `orders` |
 | `reschedule_order` | `p_order_id, p_new_at, p_reason, p_actor_role, p_actor_name` | `orders` |
 | `add_attachment` | `p_order_id, p_actor_role, p_actor_name, p_storage_path, p_kind?, p_mime?, p_size_bytes?` | `attachments` |
-| `record_payment` | `p_order_id, p_actor_role, p_actor_name, p_amount, p_method, p_receipt_attachment_id?` | `payments` |
-| `mark_notification` | `p_notification_id, p_status?='sent'` | `notifications` |
+| `record_payment` | `p_order_id, p_actor_role, p_actor_name, p_amount, p_method, p_receipt_attachment_id?, p_receipt_storage_path?, p_receipt_mime?` (0008) | `payments` |
+| `mark_notification` | `p_notification_id, p_status?='sent', p_actor_role?, p_actor_name?` (0008: actor checked against audience when given) | `notifications` |
 
 Reads are SECURITY INVOKER and shared by the dashboard and the AI tools. Ranges are half-open `[p_from, p_to)` in UTC instants, and callers resolve them in MYT.
 

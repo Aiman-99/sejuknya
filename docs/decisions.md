@@ -61,3 +61,28 @@ One entry per non-trivial decision. Newest at the bottom.
 - **Context:** Live tests on `gemini-4-hydrogen` gave correct answers but took 23–42 s, and one question fell back to flash-lite after a timeout.
 - **Decision:** Use `AI_MODEL=gemini-3.5-flash-lite` (1–3 s per call). The raised timeouts (60 s function, 50 s deadline, 20 s per call) stay as headroom.
 - **Consequences:** Demo-friendly response times. The README should mention that the model is configurable and that hydrogen was tried and rejected for latency.
+
+## 2026-12-10 — Workflow hardening after QA (0008_hardening.sql)
+- **Context:** QA found four gaps in the 0002 RPCs:
+  1. Receipts could be sent as attachments, which bypassed the 6-file cap.
+  2. Storage paths were not checked.
+  3. Bad payload values surfaced as raw 22007/22P02 errors.
+  4. `mark_notification` had no actor check.
+- **Decision:** add one idempotent migration, `0008_hardening.sql`. Function names stay the same, and nothing in 0001–0007 is edited.
+  1. **Receipts:** `complete_job(p_attachments)` and `add_attachment(p_kind)` reject `receipt` with SJ004. A receipt is created only through `complete_job`'s `p_payment.receipt_storage_path` or through `record_payment`. `record_payment` gains `p_receipt_storage_path` and `p_receipt_mime`. The old 6-arg version is dropped; no frontend code calls it, and named calls still resolve. A unique index ensures one receipt per payment, and `p_receipt_attachment_id` must be an unused receipt of the same order.
+  2. **Paths:** every stored path must match `orders/<order_id>/<file>`, with no sub-folders and no `..`. This is the same convention the technician upload client and the storage policy use. Violations raise SJ004.
+  3. **Friendly errors:** `scheduled_at`, `flagged`, attachment kind, payment method and amount are parsed with friendly SJ004 messages, and a non-object payload is rejected. `complete_job` now validates every input before writing anything.
+  4. **`mark_notification(p_notification_id, p_status, p_actor_role?, p_actor_name?)`:**
+     - When an actor is passed, the DB checks it against the audience:
+       - manager rows: manager or admin
+       - technician rows: admin, or the technician the message was addressed to
+       - customer rows: admin, manager, or the order's assigned technician
+     - Without an actor, the deployed UI's two-argument call still works. This is a documented mock-auth limitation: anyone with the anon key can mark any notification. The worst case is a wrong "sent" badge, and no data or money is exposed.
+     - `pending` is no longer accepted as a target status, and `sent` is final.
+- **Alternatives:**
+  - Make the actor mandatory now. Rejected because it would break the deployed notifications UI before it is updated.
+  - Count receipts toward the 6-file cap. Rejected because the brief lists the receipt separately from the 6 uploads.
+- **Consequences:**
+  - Paste only `supabase/migrations/0008_hardening.sql` on the live DB; a full `setup.sql` re-run also works.
+  - sejuk-notifications should start passing `p_actor_role`/`p_actor_name` (types already updated in `src/types/domain.ts`), then the no-actor path can be removed.
+  - Seed rows keep their `seed/...` placeholder paths because the seed inserts directly as owner.

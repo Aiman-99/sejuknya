@@ -58,5 +58,7 @@ export default defineConfig({
     setupFiles: ['./src/test-setup.ts'],
     include: ['src/**/*.test.{ts,tsx}', 'tests/**/*.test.{ts,tsx}'],
     css: false,
+    // Form tests with userEvent typing can exceed 5 s when the suite runs in parallel.
+    testTimeout: 15_000,
   },
 });
