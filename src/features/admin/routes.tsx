@@ -10,7 +10,7 @@ export const AdminOrdersRoute = () => (
   <RequireRole roles={['admin']}>
     <OrderListPage basePath="/admin" title="Orders" subtitle="Newest first."
       actions={
-        <Link to="/admin/orders/new" className="rounded-md bg-brand-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-brand-700">
+        <Link to="/admin/orders/new" className="tap inline-flex items-center rounded-md bg-brand-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-brand-700">
           New order
         </Link>
       }

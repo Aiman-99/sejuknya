@@ -153,7 +153,7 @@ export function OrderListPage({ basePath, title, subtitle, defaultStatus, action
                   <tr key={r.order_id} className="hover:bg-slate-50">
                     <td className="px-4 py-2.5 whitespace-nowrap">
                       <Link to={`${basePath}/orders/${encodeURIComponent(r.order_no)}`}
-                        className="font-mono font-medium text-brand-700 hover:underline">
+                        className="tap inline-flex items-center font-mono font-medium text-brand-700 hover:underline">
                         {r.order_no}
                       </Link>
                       <div className="text-xs text-slate-500">{formatMyt(r.created_at)}</div>

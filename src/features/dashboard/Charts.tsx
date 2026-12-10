@@ -50,7 +50,7 @@ function ChartFrame({ summary, table, height, children }: { summary: ReactNode; 
         {children}
       </div>
       <details className="mt-2 text-sm">
-        <summary className="cursor-pointer text-brand-700 hover:underline">Show as table</summary>
+        <summary className="cursor-pointer text-brand-700 touch:py-3 hover:underline">Show as table</summary>
         <div className="mt-2 overflow-x-auto">{table}</div>
       </details>
     </figure>

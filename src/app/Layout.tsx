@@ -3,6 +3,7 @@ import { supabaseConfigured } from '../lib/supabase';
 import { ROLE_LABEL, useActor } from './actor';
 import { NAV_BY_ROLE } from './nav';
 import { RoleSwitch } from './RoleSwitch';
+import { RouteBoundary } from './RouteBoundary';
 import { NotificationBell } from '../features/notifications/NotificationBell';
 
 export function Layout() {
@@ -35,7 +36,7 @@ export function Layout() {
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap ${
+                  `tap inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap ${
                     isActive ? 'bg-brand-50 text-brand-800' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   }`
                 }
@@ -59,7 +60,9 @@ export function Layout() {
         </div>
       )}
       <main id="main" className={`mx-auto max-w-7xl px-4 sm:px-6 ${isTech ? 'py-4 sm:py-6' : 'py-6'}`}>
-        <Outlet />
+        <RouteBoundary>
+          <Outlet />
+        </RouteBoundary>
       </main>
     </div>
   );

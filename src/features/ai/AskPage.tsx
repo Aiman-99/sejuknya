@@ -32,7 +32,7 @@ const formatArgs = (args: Record<string, unknown>): string =>
 function HowIGotThis({ r }: { r: AiQueryResponse }) {
   return (
     <details className="group mt-3 rounded-md border border-slate-200 bg-slate-50 text-sm">
-      <summary className="cursor-pointer list-none px-3 py-2 font-medium text-slate-700 select-none hover:text-slate-900">
+      <summary className="cursor-pointer list-none px-3 py-2 font-medium touch:py-3 text-slate-700 select-none hover:text-slate-900">
         <span className="mr-1 inline-block transition-transform group-open:rotate-90" aria-hidden>›</span>
         How I got this
       </summary>

@@ -1,18 +1,27 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
-import {
-  AdminCreateRoute,
-  AdminDetailRoute,
-  AdminOrdersRoute,
-  AdminSummaryRoute,
-  ManagerDetailRoute,
-  ManagerOrdersRoute,
-  ManagerQueueRoute,
-} from '../features/admin/routes';
-import { AskAiRoute } from '../features/ai/routes';
-import { DashboardRoute } from '../features/dashboard/routes';
-import { TechJobRoute, TechJobsRoute } from '../features/technician/routes';
 import { NotFound, RoleHome } from './RoleHome';
 import { Layout } from './Layout';
+import { lazyNamed } from './lazy';
+
+// Each feature is its own chunk, loaded on first visit (Layout wraps the
+// Outlet in Suspense + an error boundary). Technicians on 4G only download
+// the shell + technician chunk.
+const admin = () => import('../features/admin/routes');
+const AdminOrdersRoute = lazyNamed(admin, 'AdminOrdersRoute');
+const AdminCreateRoute = lazyNamed(admin, 'AdminCreateRoute');
+const AdminDetailRoute = lazyNamed(admin, 'AdminDetailRoute');
+const AdminSummaryRoute = lazyNamed(admin, 'AdminSummaryRoute');
+const ManagerQueueRoute = lazyNamed(admin, 'ManagerQueueRoute');
+const ManagerOrdersRoute = lazyNamed(admin, 'ManagerOrdersRoute');
+const ManagerDetailRoute = lazyNamed(admin, 'ManagerDetailRoute');
+
+const tech = () => import('../features/technician/routes');
+const TechJobsRoute = lazyNamed(tech, 'TechJobsRoute');
+const TechJobRoute = lazyNamed(tech, 'TechJobRoute');
+
+// Owned by sejuk-dashboard and sejuk-ai-ops.
+const DashboardRoute = lazyNamed(() => import('../features/dashboard/routes'), 'DashboardRoute');
+const AskAiRoute = lazyNamed(() => import('../features/ai/routes'), 'AskAiRoute');
 
 export const routes: RouteObject[] = [
   {
@@ -29,7 +38,6 @@ export const routes: RouteObject[] = [
       { path: 'manager', element: <ManagerQueueRoute /> },
       { path: 'manager/orders', element: <ManagerOrdersRoute /> },
       { path: 'manager/orders/:orderNo', element: <ManagerDetailRoute /> },
-      // Owned by sejuk-dashboard and sejuk-ai-ops.
       { path: 'manager/dashboard', element: <DashboardRoute /> },
       { path: 'manager/ask', element: <AskAiRoute /> },
       { path: '*', element: <NotFound /> },

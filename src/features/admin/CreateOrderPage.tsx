@@ -95,7 +95,7 @@ export function CreateOrderPage() {
       <PageHeader
         title="New service order"
         subtitle="Order No is generated automatically when you save."
-        actions={<Link to="/admin" className="text-sm font-medium text-brand-700 hover:underline">Back to orders</Link>}
+        actions={<Link to="/admin" className="tap inline-flex items-center text-sm font-medium text-brand-700 hover:underline">Back to orders</Link>}
       />
       <form ref={formRef} noValidate onSubmit={onSubmit} className="space-y-5" aria-label="Create order">
         {submitted && Object.keys(errors).length > 0 && (
@@ -190,7 +190,7 @@ export function CreateOrderPage() {
         </Card>
 
         <div className="flex flex-wrap items-center justify-end gap-3">
-          <Link to="/admin" className="rounded-md px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">Cancel</Link>
+          <Link to="/admin" className="tap inline-flex items-center rounded-md px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">Cancel</Link>
           <Button type="submit" busy={busy}>
             {values.technicianId ? 'Create & assign' : 'Create order'}
           </Button>

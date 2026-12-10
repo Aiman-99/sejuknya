@@ -38,7 +38,7 @@ export function AttachmentsList({ attachments }: { attachments: readonly Attachm
             {urls.status === 'loading' ? (
               <span className="text-xs text-slate-400">Checking…</span>
             ) : url ? (
-              <a href={url} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-brand-700 hover:underline">
+              <a href={url} target="_blank" rel="noopener noreferrer" className="tap inline-flex items-center justify-center text-sm font-medium text-brand-700 hover:underline">
                 Open<span className="sr-only"> {fileName(a.storage_path)}</span>
               </a>
             ) : (

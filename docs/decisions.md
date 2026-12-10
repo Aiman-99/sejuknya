@@ -86,3 +86,9 @@ One entry per non-trivial decision. Newest at the bottom.
   - Paste only `supabase/migrations/0008_hardening.sql` on the live DB; a full `setup.sql` re-run also works.
   - sejuk-notifications should start passing `p_actor_role`/`p_actor_name` (types already updated in `src/types/domain.ts`), then the no-actor path can be removed.
   - Seed rows keep their `seed/...` placeholder paths because the seed inserts directly as owner.
+
+## 2026-12-10 — Polish: 44 px tap targets on touch, lazy route chunks
+- **Context:** QA found controls under 44 px on phones (role switch 40, status chips 30, Ask AI chips 34–36), and the main JS chunk was 719 kB.
+- **Decision:** (1) One shared rule in `src/index.css`: on screens under 640 px or with a coarse pointer, buttons, selects, text inputs and checkbox/radio labels get `min-height`/`min-width` 44 px (base layer). A `tap` utility covers links styled as buttons and a `touch:` variant covers one-off overrides. Mouse users on desktop keep the compact sizes. (2) Route modules (admin + manager review, technician, dashboard, Ask AI) load with `React.lazy`; `RouteBoundary` in the layout adds a spinner fallback and an error boundary that offers a reload when a chunk fails to load after a deploy. Rolldown `codeSplitting.groups` puts React/router, Supabase and Recharts in their own long-lived vendor chunks.
+- **Alternatives:** Edit each control's classes (easy to miss one, drifts); route `lazy` in React Router (fine too, but React.lazy keeps route elements unchanged).
+- **Consequences:** Largest chunk 443 kB (Recharts, dashboard only). A technician loads the shell + vendors + a 33 kB technician chunk. Phone tables are a little taller because the row link is 44 px high.

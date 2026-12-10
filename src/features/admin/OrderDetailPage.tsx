@@ -27,7 +27,7 @@ export function OrderDetailPage({ basePath }: { basePath: string }) {
   const { orderNo = '' } = useParams();
   const state = useAsync(() => getOrderDetail(orderNo), [orderNo]);
 
-  const back = <Link to={basePath} className="text-sm font-medium text-brand-700 hover:underline">Back to list</Link>;
+  const back = <Link to={basePath} className="tap inline-flex items-center text-sm font-medium text-brand-700 hover:underline">Back to list</Link>;
 
   if (state.status === 'loading' && !state.data) return <LoadingState label="Loading order…" />;
   if (state.status === 'error' && !state.data) {
@@ -100,7 +100,7 @@ function OrderDetailView({ detail, reload, back, refreshing }: {
             <dl className="grid gap-4 sm:grid-cols-2">
               <Detail label="Customer">{o.customer_name}</Detail>
               <Detail label="Phone">
-                <a className="text-brand-700 hover:underline" href={`tel:+${o.customer_phone}`}>{formatMyPhone(o.customer_phone)}</a>
+                <a className="tap inline-flex items-center text-brand-700 hover:underline" href={`tel:+${o.customer_phone}`}>{formatMyPhone(o.customer_phone)}</a>
               </Detail>
               <div className="sm:col-span-2"><Detail label="Address">{o.address}</Detail></div>
               <Detail label="Service type">{SERVICE_TYPE_LABEL[o.service_type]}</Detail>

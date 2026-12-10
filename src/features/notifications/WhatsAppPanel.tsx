@@ -115,7 +115,7 @@ export function WhatsAppPanel({ orderId, audiences, variant = 'full' }: WhatsApp
         </ul>
         {groups.earlier.length > 0 && (
           <details className="mt-4 text-sm">
-            <summary className="cursor-pointer text-slate-600">Earlier messages ({groups.earlier.length})</summary>
+            <summary className="cursor-pointer text-slate-600 touch:py-3">Earlier messages ({groups.earlier.length})</summary>
             <ul className="mt-3 space-y-4">
               {groups.earlier.map((n) => (
                 <li key={n.id}>
@@ -175,7 +175,7 @@ function MessageCard({ n, compact, onOpened }: { n: Notification; compact: boole
     window.setTimeout(() => setCopied('idle'), 2500);
   };
 
-  const btnSize = compact ? 'min-h-12 w-full px-4 py-3 text-base' : 'px-3.5 py-2 text-sm';
+  const btnSize = compact ? 'min-h-12 w-full px-4 py-3 text-base' : 'tap px-3.5 py-2 text-sm';
   const preview = (
     <pre
       id={previewId}
@@ -202,7 +202,7 @@ function MessageCard({ n, compact, onOpened }: { n: Notification; compact: boole
 
       {compact ? (
         <details className="mt-2 text-sm">
-          <summary className="cursor-pointer py-1 text-slate-600">Preview message</summary>
+          <summary className="cursor-pointer py-1 text-slate-600 touch:py-3">Preview message</summary>
           {preview}
         </details>
       ) : (

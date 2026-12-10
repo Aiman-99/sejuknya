@@ -17,3 +17,43 @@
   html { @apply bg-slate-50 text-slate-900 antialiased; }
   :focus-visible { @apply outline-2 outline-offset-2 outline-brand-600; }
 }
+
+/*
+ * Tap targets (WCAG 2.5.5, technicians on phones): on phone-width screens and
+ * on any coarse (touch) pointer, interactive controls are at least 44x44 px.
+ * Desktop with a mouse keeps the compact sizes.
+ *  - `touch:` variant for one-off overrides (e.g. `min-h-10 touch:min-h-11`).
+ *  - `tap` utility for links styled as buttons (pair with inline-flex items-center).
+ *  - Native buttons, selects, text inputs and checkbox/radio labels get it by default below.
+ */
+@custom-variant touch {
+  @media (max-width: 639.98px) { @slot; }
+  @media (pointer: coarse) { @slot; }
+}
+
+@utility tap {
+  @media (max-width: 639.98px), (pointer: coarse) {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+}
+
+@layer base {
+  @media (max-width: 639.98px), (pointer: coarse) {
+    button,
+    [role="button"],
+    select,
+    input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"], [type="range"]) {
+      min-height: 2.75rem;
+    }
+    button,
+    [role="button"] {
+      min-width: 2.75rem;
+    }
+    /* The label is the hit area for small checkboxes / radios. */
+    label:has(> input[type="checkbox"]),
+    label:has(> input[type="radio"]) {
+      min-height: 2.75rem;
+    }
+  }
+}

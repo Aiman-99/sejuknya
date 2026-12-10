@@ -56,13 +56,13 @@ export function OrderSummaryPage() {
       </Card>
       <div className="flex flex-wrap gap-3">
         <Link to={`/admin/orders/${encodeURIComponent(o.order_no)}`}
-          className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50">
+          className="tap inline-flex items-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50">
           View order details
         </Link>
-        <Link to="/admin/orders/new" className="rounded-md bg-brand-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-brand-700">
+        <Link to="/admin/orders/new" className="tap inline-flex items-center rounded-md bg-brand-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-brand-700">
           Create another order
         </Link>
-        <Link to="/admin" className="rounded-md px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">
+        <Link to="/admin" className="tap inline-flex items-center rounded-md px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">
           Back to orders
         </Link>
       </div>

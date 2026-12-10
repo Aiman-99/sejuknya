@@ -12,7 +12,7 @@ export function NotFound() {
   const { role } = useActor();
   return (
     <EmptyState title="Page not found">
-      <Link to={ROLE_HOME[role]} className="font-medium text-brand-700 hover:underline">Go to your home page</Link>
+      <Link to={ROLE_HOME[role]} className="tap inline-flex items-center font-medium text-brand-700 hover:underline">Go to your home page</Link>
     </EmptyState>
   );
 }

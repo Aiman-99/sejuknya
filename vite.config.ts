@@ -52,6 +52,22 @@ function aiQueryDevApi(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), aiQueryDevApi()],
+  build: {
+    rolldownOptions: {
+      output: {
+        // Long-lived vendor chunks: they keep their hash across app deploys, so
+        // returning phones only re-download the small app chunks. Recharts (and
+        // its d3 deps) stays with the lazily loaded dashboard.
+        codeSplitting: {
+          groups: [
+            { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler|react-router|cookie|set-cookie-parser)[\\/]/, priority: 30 },
+            { name: 'vendor-supabase', test: /node_modules[\\/](@supabase|tslib|iceberg-js)[\\/]/, priority: 20 },
+            { name: 'vendor-recharts', test: /node_modules[\\/](recharts|d3-[^\\/]+|victory-vendor|internmap|decimal\.js-light|es-toolkit|eventemitter3|immer|redux|@reduxjs|reselect|react-redux|use-sync-external-store|clsx|tiny-invariant)[\\/]/, priority: 10 },
+          ],
+        },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,

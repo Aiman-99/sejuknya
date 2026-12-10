@@ -94,7 +94,7 @@ export function Leaderboard({ rows, reconciliation, unassignedReschedules, showB
                 <td className="px-4 py-2">
                   <Link
                     to={`/manager/orders?tech=${encodeURIComponent(r.technicianId)}`}
-                    className="font-medium text-brand-700 hover:underline"
+                    className="tap inline-flex items-center font-medium text-brand-700 hover:underline"
                     title={`Open ${r.name}'s orders`}
                   >
                     {r.name}
