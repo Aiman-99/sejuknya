@@ -159,7 +159,7 @@ Caveat: if you seed early on a Monday, this week's completed jobs are squeezed i
 3. **Technician identity = unique `technicians.name` passed as `actor_name`.** This keeps mock login trivial. With real auth, map `auth.uid()` to a technician instead.
 4. **`complete_job` is atomic and accepts `assigned`.** It performs an implicit start, which supports the ≤3-taps goal. Report, attachments, payment and status either all commit or none do.
 5. **The receipt is excluded from the 6-attachment limit.** The brief lists "Receipt Photo" separately from the 6 uploads.
-6. **Notifications are created by a DB trigger, with pending/sent status.** Deep links need no API account. The templates are placeholders in SQL (`enqueue_*` functions), and sejuk-notifications owns their wording.
+6. **Notifications are created by a DB trigger, with pending/sent status.** Deep links need no API account. Final templates live in 0005_notifications.sql (owned by sejuk-notifications).
 7. **Read RPCs are SECURITY INVOKER, row-limited, and use half-open UTC ranges.** MYT resolution lives in both `resolve_date_range` (SQL) and `dates.ts`. A test checks that the two agree.
 8. **The order number sequence is global, not reset yearly.** Numbers stay unique, and the year prefix comes from `created_at` in MYT.
 9. **Demo security is read-all plus RPC-only writes.** The trade-off is described above.

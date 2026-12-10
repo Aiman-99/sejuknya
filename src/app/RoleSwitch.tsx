@@ -27,14 +27,14 @@ export function RoleSwitch() {
 
   return (
     <div className="flex items-center gap-2">
-      <label htmlFor="role-switch" className="text-xs font-medium whitespace-nowrap text-slate-500">
+      <label htmlFor="role-switch" className="text-xs font-medium whitespace-nowrap text-slate-500 max-sm:sr-only">
         Acting as
       </label>
       <select
         id="role-switch"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="rounded-md border border-slate-300 bg-white py-1.5 pr-8 pl-2.5 text-sm font-medium text-slate-900 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 focus:outline-none"
+        className="min-h-10 max-w-[14rem] min-w-0 truncate rounded-md border border-slate-300 bg-white py-1.5 pr-8 pl-2.5 text-sm font-medium text-slate-900 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 focus:outline-none"
       >
         <option value="admin">Admin</option>
         <option value="manager">Manager</option>

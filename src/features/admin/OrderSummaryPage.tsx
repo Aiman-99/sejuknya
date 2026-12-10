@@ -6,7 +6,7 @@ import { formatMyPhone } from '../../lib/phone';
 import { SERVICE_TYPE_LABEL } from '../../types/domain';
 import { getOrderDetail } from './api';
 import { useAsync } from './useAsync';
-import { WhatsAppTechLink } from './WhatsAppTechLink';
+import { WhatsAppPanel } from '../notifications/WhatsAppPanel';
 
 /** Shown right after an order is created. */
 export function OrderSummaryPage() {
@@ -46,7 +46,12 @@ export function OrderSummaryPage() {
           <div className="sm:col-span-2"><Detail label="Admin notes">{d.admin_notes ?? '—'}</Detail></div>
         </dl>
         <div className="mt-6 border-t border-slate-100 pt-4">
-          <WhatsAppTechLink notifications={d.notifications} hasTechnician={Boolean(o.technician_id)} />
+          <h2 className="mb-2 text-sm font-semibold text-slate-900">WhatsApp to technician</h2>
+          {o.technician_id ? (
+            <WhatsAppPanel orderId={o.order_id} audiences={['technician']} />
+          ) : (
+            <p className="text-sm text-slate-500">Assign a technician to prepare their WhatsApp message.</p>
+          )}
         </div>
       </Card>
       <div className="flex flex-wrap gap-3">

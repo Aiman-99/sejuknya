@@ -8,6 +8,7 @@ import {
   ManagerOrdersRoute,
   ManagerQueueRoute,
 } from '../features/admin/routes';
+import { TechJobRoute, TechJobsRoute } from '../features/technician/routes';
 import { NotFound, RoleHome } from './RoleHome';
 import { Layout } from './Layout';
 import { Placeholder } from './Placeholder';
@@ -22,7 +23,8 @@ export const routes: RouteObject[] = [
       { path: 'admin/orders/:orderNo', element: <AdminDetailRoute /> },
       { path: 'admin/orders/:orderNo/summary', element: <AdminSummaryRoute /> },
       // Technician portal: owned by sejuk-technician-portal.
-      { path: 'tech/*', element: <Placeholder title="My jobs" owner="sejuk-technician-portal" /> },
+      { path: 'tech', element: <TechJobsRoute /> },
+      { path: 'tech/jobs/:orderNo', element: <TechJobRoute /> },
       { path: 'manager', element: <ManagerQueueRoute /> },
       { path: 'manager/orders', element: <ManagerOrdersRoute /> },
       { path: 'manager/orders/:orderNo', element: <ManagerDetailRoute /> },

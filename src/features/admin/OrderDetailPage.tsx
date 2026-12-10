@@ -13,7 +13,7 @@ import { AttachmentsList } from './AttachmentsList';
 import { orderActions, type OrderAction } from './orderActions';
 import { Timeline } from './Timeline';
 import { useAsync } from './useAsync';
-import { WhatsAppTechLink } from './WhatsAppTechLink';
+import { WhatsAppPanel } from '../notifications/WhatsAppPanel';
 
 const ACTION_LABEL: Record<OrderAction, string> = {
   assign: 'Assign technician',
@@ -165,35 +165,13 @@ function OrderDetailView({ detail, reload, back, refreshing }: {
               <Detail label="Scheduled">{formatMyt(o.scheduled_at)}</Detail>
               {o.reschedule_count > 0 && <Detail label="Reschedules">{o.reschedule_count}</Detail>}
             </dl>
-            {actor.role === 'admin' && (o.status === 'assigned' || o.status === 'in_progress') && (
-              <div className="mt-4">
-                <WhatsAppTechLink notifications={detail.notifications} hasTechnician={Boolean(o.technician_id)} />
-              </div>
-            )}
           </Card>
 
-          <Card title="Notifications">
-            {detail.notifications.length === 0 ? (
-              <p className="text-sm text-slate-500">None yet.</p>
-            ) : (
-              <ul className="space-y-3">
-                {detail.notifications.map((n) => (
-                  <li key={n.id} className="text-sm">
-                    <p className="font-medium text-slate-900">
-                      WhatsApp to {n.audience}{n.recipient_name ? ` (${n.recipient_name})` : ''}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {n.event === 'job_done' ? 'Job done' : 'Assigned'} · {n.status} · {formatMyt(n.created_at)}
-                    </p>
-                    {n.deep_link && (
-                      <a href={n.deep_link} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-brand-700 hover:underline">
-                        Open WhatsApp link<span className="sr-only"> for {n.audience}</span>
-                      </a>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
+          <Card title="WhatsApp messages">
+            <WhatsAppPanel
+              key={`${detail.notifications.length}|${detail.notifications.at(-1)?.id ?? ''}`}
+              orderId={o.order_id}
+            />
           </Card>
 
           <Card title="Timeline">

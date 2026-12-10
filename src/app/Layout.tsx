@@ -3,10 +3,13 @@ import { supabaseConfigured } from '../lib/supabase';
 import { ROLE_LABEL, useActor } from './actor';
 import { NAV_BY_ROLE } from './nav';
 import { RoleSwitch } from './RoleSwitch';
+import { NotificationBell } from '../features/notifications/NotificationBell';
 
 export function Layout() {
   const actor = useActor();
   const nav = NAV_BY_ROLE[actor.role];
+  // Technicians are on phones: one nav item, so drop the nav row on small screens.
+  const isTech = actor.role === 'technician';
 
   return (
     <div className="min-h-dvh">
@@ -22,7 +25,10 @@ export function Layout() {
             <span className="text-base font-semibold tracking-tight text-slate-900">Sejuknya</span>
             <span className="hidden text-xs text-slate-500 sm:inline">Service Ops</span>
           </div>
-          <nav aria-label="Main" className="order-3 -mx-1 flex w-full gap-1 overflow-x-auto md:order-none md:w-auto">
+          <nav
+            aria-label="Main"
+            className={`order-3 -mx-1 w-full gap-1 overflow-x-auto md:order-none md:flex md:w-auto ${isTech ? 'hidden' : 'flex'}`}
+          >
             {nav.map((item) => (
               <NavLink
                 key={item.to}
@@ -38,10 +44,11 @@ export function Layout() {
               </NavLink>
             ))}
           </nav>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex min-w-0 items-center gap-3">
             <span className="hidden text-xs text-slate-500 lg:inline" title="Written as actor on every action">
               {ROLE_LABEL[actor.role]}: <span className="font-medium text-slate-700">{actor.name}</span>
             </span>
+            <NotificationBell />
             <RoleSwitch />
           </div>
         </div>
@@ -51,7 +58,7 @@ export function Layout() {
           Supabase is not configured: set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local.
         </div>
       )}
-      <main id="main" className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <main id="main" className={`mx-auto max-w-7xl px-4 sm:px-6 ${isTech ? 'py-4 sm:py-6' : 'py-6'}`}>
         <Outlet />
       </main>
     </div>
