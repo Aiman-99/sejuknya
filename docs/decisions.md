@@ -56,3 +56,8 @@ One entry per non-trivial decision. Newest at the bottom.
 - **Context:** sejuk-ai-ops validated the pipeline on `gemini-3.5-flash-lite` (1–3 s per call). The user chose `gemini-4-hydrogen` (set via `AI_MODEL` in Vercel). It is listed for the free key and supports function calling, but takes about 6 s per call, and an answer can need up to 4 calls.
 - **Decision:** Use `AI_MODEL=gemini-4-hydrogen`. Raise the function `maxDuration` to 60 s (Vercel Pro), the answer deadline to 50 s and the per-call timeout to 20 s. The `gemini-3.5-flash-lite` → `gemini-3.5-flash` fallback chain is kept when the configured model fails.
 - **Consequences:** Answers are slower (several seconds) but stay within limits. Switching back is an env-var change only.
+
+## 2026-12-10 — AI model back to gemini-3.5-flash-lite
+- **Context:** Live tests on `gemini-4-hydrogen` gave correct answers but took 23–42 s, and one question fell back to flash-lite after a timeout.
+- **Decision:** Use `AI_MODEL=gemini-3.5-flash-lite` (1–3 s per call). The raised timeouts (60 s function, 50 s deadline, 20 s per call) stay as headroom.
+- **Consequences:** Demo-friendly response times. The README should mention that the model is configurable and that hydrogen was tried and rejected for latency.
