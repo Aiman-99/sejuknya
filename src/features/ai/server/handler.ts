@@ -236,7 +236,7 @@ export async function handle(input: unknown, deps: HandlerDeps, ctx: { clientId?
   }
   const refused = isRefusal(answer);
   const range = ranges[0];
-  if (!refused && range && !answer.includes(range.description)) {
+  if (!refused && range && range.label !== 'all_time' && !answer.includes(range.description)) {
     answer = `${rangeHeadline(range)}\n\n${answer}`;
   }
 
