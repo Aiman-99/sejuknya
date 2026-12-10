@@ -284,13 +284,17 @@ Ranges understood: today, yesterday, this/last week, this/last month, last 7/30 
 
 **Easiest module**
 
-> ✍️ **Aiman to write:** which module was easiest and why.
-> - Facts you could mention: Module 1's form maps directly onto `create_order`; the dashboard reuses RPCs built for the AI.
+**Module 3 (WhatsApp trigger).** It was easy because of a decision made before any UI existed: notifications are a *side effect of the state machine*, not a button. The `job_done` transition fires a database trigger that writes the message rows, so "send WhatsApp when the job is done" can't be forgotten by any screen. That left only the template text and a reusable `WhatsAppPanel`. I defined the panel's props before the technician and notifications agents started, so they could build in parallel without waiting on each other. Getting the data model right first made the module after it almost free.
 
 **Hardest module**
 
-> ✍️ **Aiman to write:** which module was hardest and why.
-> - Facts you could mention: AI guardrails and model latency on the free tier (three models tried); the atomic `complete_job` with uploads, the 6-file cap and receipts (QA found gaps fixed in `0008_hardening.sql`).
+**The AI Query Window.** Getting an answer from a model is easy. Getting one I would trust in an operations tool is not:
+
+- **Correctness over fluency.** The model never sees SQL or the database, only six whitelisted read-only tools. Dates like "last week" are resolved on the server in Malaysia time, and every answer states its range and cites order numbers. I cross-checked the eval answers against direct RPC calls and against the dashboard, so the AI and the KPIs can't disagree.
+- **Model choice is an engineering decision, not a vibe.** I tried `gemini-4-hydrogen` because it is the newest model. Measured live, it answered correctly but took 23–42 s, and once timed out and fell back. `gemini-3.5-flash-lite` gave the same answers in about 2 s. I went with the data, not the version number.
+- **Adversarial input.** QA showed that free text stored in the database (a customer's problem description) is a prompt-injection channel into the model. Tool results now wrap that text as `untrusted_text`, truncated, with a prompt rule that it is data, never instructions. Write requests hidden behind "ignore previous instructions…" are blocked before any model call.
+
+A close second was `complete_job`: one atomic call covering the report, uploads, the 6-file cap, the payment and the receipt. QA found that receipts could get around the cap, and `0008_hardening.sql` closed it.
 
 ---
 
@@ -319,8 +323,15 @@ The project was built with **Claude Code** running a team of nine subagents, def
 
 **The human role:** I set the scope and priorities and made the product decisions recorded in the log (six states only, free-tier AI, model choice after latency tests, paste-in SQL). I created the accounts (GitHub, Supabase, Vercel, Gemini key), ran the live checks on a phone, and reviewed agent output before accepting it.
 
-> ✍️ **Aiman to write (optional):** your own reflection on working this way.
-> - Facts you could mention: what the agents did well or badly, where you had to step in (e.g. the model choice that was reverted after live tests), what you would do differently.
+**Reflection.** I treated the agents as a team I was leading, not as autocomplete. That meant clear ownership, written contracts, a decision log, and a QA agent whose whole job was to find what the others got wrong. The leverage is real: the whole workflow, the dashboard and the AI were live on day one of a three-day window, which left time to harden instead of rush.
+
+The human part mattered more, not less:
+
+- **Judgement calls the agents shouldn't make alone:** keeping the brief's exact six states, free-tier models only, and rejecting a newer model on measured latency.
+- **Reality checks no test caught:** I found the notification dropdown rendering off-screen on a real iPhone, and I decided which QA findings shipped before submission.
+- **Verification before trust:** every agent hand-off was checked (build, tests, browser, live database) before it was committed.
+
+What I'd do differently: give every agent the cross-cutting contracts (shared components, migration numbering) at the start. Most of my coordination work went into those seams.
 
 ---
 
