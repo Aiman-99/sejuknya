@@ -17,7 +17,7 @@ Status key: **Pass** = met and observed · **Partial** = present but incomplete 
 | **Total rows** | **100** |
 
 Partial: live demo data hygiene (S2), resolved by the Sunday re-seed. Updated 11 Dec after C3, C4 and A1 were closed.
-Missing: basic authentication bonus (B3).
+Missing: basic authentication bonus (B3), skipped by decision on 11 Dec.
 In progress: Document Understanding (C4, `sejuk-ai-ops`).
 Pending: repo public (S1).
 
@@ -44,7 +44,7 @@ Pending: repo public (S1).
 |---|---|---|---|---|
 | B1 | React · Tailwind · Supabase DB · Supabase Storage · Vercel | Pass | README §3; `job-attachments` bucket in `0003_rls_storage.sql`; live on Vercel | |
 | B2 | Simple mock login / role switch (Admin, Technician, Manager) | Pass | `src/app/RoleSwitch.tsx`; live header select: Admin, Manager, Technician · Ali/Bala/… | Per-technician identity, so "assigned technician only" is demonstrable |
-| B3 | **Bonus: basic authentication** | **Missing** | No sign-in anywhere in `src/app/`; README §1 row "Basic auth ❌ Not built" | Honest in README. Groundwork exists: `assert_actor()` (`0002_workflow.sql:96`) already rejects a role that differs from a JWT `app_role` claim. See gap G3 |
+| B3 | **Bonus: basic authentication** | **Missing** | No sign-in anywhere in `src/app/`; README §1 row "Basic auth ❌ Not built" | **Skipped by decision (11 Dec, see `docs/decisions.md`).** Honest in README. Groundwork exists: `assert_actor()` (`0002_workflow.sql:96`) already rejects a role that differs from a JWT `app_role` claim. See gap G3 |
 | B4 | AI provider OpenAI / Claude / Gemini | Pass | Gemini `gemini-3.5-flash-lite`, `src/features/ai/server/provider.ts` | |
 | B5 | Node.js / serverless backend | Pass | `api/ai/query.ts` (Vercel, sin1); `api/health.ts` live `{"ok":true,…}` | |
 | B6 | Data via Supabase queries / backend functions | Pass | `src/features/ai/server/tools.ts:155-194` → read RPCs | |

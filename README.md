@@ -36,7 +36,7 @@ Sejuknya is an internal operations tool for a fictional air-conditioner service 
 
 ## 2. Demo walkthrough (about 4 minutes)
 
-The role switch is in the header. Seed data is relative to the current date, so "today", "this week" and "last week" all have data.
+The role switch is in the header. Demo data was seeded on **11 Dec 2026** relative to that date. If you open the demo later and "today" or "this week" looks empty, ask the AI or set the dashboard to **"Last week"** or **"Last 4 weeks"**, or use the Previous week button. Re-running `supabase/setup.sql` re-seeds relative to the current date.
 
 | Step | Role to pick | Where | What to do / notice |
 |---|---|---|---|
@@ -278,7 +278,7 @@ Ranges understood: today, yesterday, this/last week, this/last month, last 7/30 
 | WhatsApp | WhatsApp Cloud API (approved template with 3 variables) from a Vercel function triggered by a DB webhook, with delivery receipts updating the same `notifications` row |
 | Technician app | An offline queue (IndexedDB plus a service worker) so jobs can be completed with no signal and synced later |
 | Files | HEIC → JPEG conversion (Chrome cannot decode HEIC, so the original is uploaded today); thumbnails; virus scanning |
-| AI | A global rate limit and cache (e.g. Upstash Redis) instead of per-instance; a paid tier with no training on prompts; an AI-written explanation for supervisor flags; document extraction from uploads |
+| AI | A global rate limit and cache (e.g. Upstash Redis) instead of per-instance; a paid tier with no training on prompts; supervisor alerts pushed to managers in real time; batch document extraction (multi-page sheets, HEIC on the server) |
 | Ops | Error monitoring, DB backups, a keep-alive ping, CI running tests on each push |
 
 ---
