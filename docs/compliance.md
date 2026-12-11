@@ -9,14 +9,14 @@ Status key: **Pass** = met and observed · **Partial** = present but incomplete 
 
 | Status | Count |
 |---|---|
-| Pass | 94 |
-| Partial | 3 |
+| Pass | 97 |
+| Partial | 1 |
 | Missing | 1 |
-| In progress | 1 |
+| In progress | 0 |
 | Pending (hand-in action) | 1 |
 | **Total rows** | **100** |
 
-Partial: Workflow Supervisor alerts (C3), 5 branches / 40+ teams realism (A1, minor), live demo data hygiene (S2).
+Partial: live demo data hygiene (S2), resolved by the Sunday re-seed. Updated 11 Dec after C3, C4 and A1 were closed.
 Missing: basic authentication bonus (B3).
 In progress: Document Understanding (C4, `sejuk-ai-ops`).
 Pending: repo public (S1).
@@ -27,7 +27,7 @@ Pending: repo public (S1).
 
 | # | Requirement | Status | Evidence | Notes |
 |---|---|---|---|---|
-| A1 | Company: aircond install/service/repair, 5 branches, 40+ technician teams | Partial (minor) | `supabase/seed.sql:40-47` 5 branches, 8 technicians | Model supports any number; seed has 8 techs, not 40+. Fine for a demo; README could say "seed is a sample of 8". No action needed |
+| A1 | Company: aircond install/service/repair, 5 branches, 40+ technician teams | Pass | `supabase/seed.sql:40-47` 5 branches, 8 technicians | README §7 "Demo scale" now explains the seed is a sample of 8 technicians |
 | A2 | Admin on desktop | Pass | `CreateOrderPage.tsx:108` `md:grid-cols-2`; live `/admin/orders/new` | Desktop-first form, also usable narrow |
 | A3 | Technicians on mobile | Pass | live `/tech` at 375×812: "My jobs", job card, big buttons; `UploadList.tsx:103-104` camera capture | 44 px tap targets (decision 2026-12-10 "Polish") |
 | A4 | Digitise Order → Assignment → Completion → Manager/Accounts review | Pass | live: order list, technician jobs, review queue `/manager`, dashboard | Whole lifecycle walkable |
@@ -152,8 +152,8 @@ Pending: repo public (S1).
 |---|---|---|---|---|
 | C1 | Operational Insight: "Which technician might be overloaded this week?" | Pass | live: "Bala … 9 jobs, 3.6x the team average of 2.5 … 3 open jobs" (`workload_stats`); leaderboard badge "Above 1.5× team avg" | Same rule in SQL and UI |
 | C2 | Workflow Supervisor: rules exist (final ≫ quoted, done without photos) | Pass | `0005_notifications.sql:79-106`; `src/lib/whatsapp.ts:97-104` | Rule-based |
-| C3 | **Workflow Supervisor: flags shown as alerts in the app** | **Partial** | Live SJK-2026-000143 (RM 150 → RM 800): the reason appears **only inside the manager WhatsApp text** ("Flags: - Final amount is more than 1.5x the quoted price"). The review queue (`OrderListPage.tsx:168`) only shows the *manager's own* `review_flagged`; the order detail header shows nothing. The bell shows a generic "Flagged" pill by regex on the message text (`NotificationBell.tsx:169`), without the reason | No 15-min "too fast" rule, no AI explanation. Gap G1 — cheap: `OrderListRow` already has `quoted_price`, `final_amount`, `photo_count`, `duration_minutes` (`src/types/domain.ts:200-213`) |
-| C4 | Document Understanding (extract name, service type, details, amount, date) | In progress | `api/ai/extract.ts`, `src/features/ai/server/extract.ts`, `src/features/ai/extractContract.ts` untracked in the tree; not on live (no upload area on live `/admin/orders/new`) | `sejuk-ai-ops` building now. README §1 still says "❌ Not built" — must be updated when it lands (G2) |
+| C3 | **Workflow Supervisor: flags shown as alerts in the app** | **Pass** | `src/features/supervisor/rules.ts` (over quote, no photos, too fast, extra without remarks); chips + "Flagged only" filter in the review queue (`OrderListPage.tsx`), banner + **Explain with AI** on order detail (`SupervisorBanner.tsx`), specific labels in the bell | Verified live in the browser at 1280/375 px: the filter narrowed the queue 9 → 4 flagged jobs |
+| C4 | Document Understanding (extract name, service type, details, amount, date) | **Pass** | `api/ai/extract.ts`, `src/features/ai/server/extract.ts`, `JobSheetUpload.tsx`; samples in `public/samples/` | Live on Vercel: photo sample 8/8 in 3.7 s; handwritten 7/8 (crossed-out service type misread; admin confirms). Pre-fill only, never auto-saved |
 
 ## J. Submission and README
 
@@ -171,7 +171,7 @@ Pending: repo public (S1).
 | S10 | README: types of AI queries supported | Pass | §6 table (10 types + ranges) | |
 | S11 | README: limitations of the AI implementation | Pass | §6 "AI limitations" | |
 | S12 | Optional self-assessment (easiest, hardest, production improvements, AI tools) | Pass | §8, §9, §10 | |
-| S13 | README claims match reality | Pass | 156 tests verified; Supervisor marked Partial, Doc Understanding and auth marked not built; eval answers reproduced live | Will become inaccurate once C4 / G1 / G3 ship — re-check |
+| S13 | README claims match reality | Pass | 223 tests verified; Supervisor and Doc Understanding marked Done after live checks; basic auth honestly marked not built | Re-checked 11 Dec |
 
 ---
 

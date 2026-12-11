@@ -208,3 +208,13 @@ Samples are fictional (`public/samples/`). ✅ = matches the truth exactly; "low
 24/24 fields correct across 3 documents, including the missing phone (null, not guessed) and the
 crossed-out service type. Two of the three calls fell back to `gemini-3.5-flash` because the
 lite model was busy on the free tier at that moment, which accounts for the 19 s outlier.
+
+
+### Live re-check on Vercel (11 Dec 2026)
+
+| Sample | Result | Model / latency |
+|---|---|---|
+| Phone photo PNG | 8/8 correct, no low-confidence fields | flash-lite / 3.7 s |
+| Handwritten PNG | 7/8: phone correctly null, address/amount/date flagged "please verify", but the **crossed-out "cleaning" was read as the service type** (the earlier run gave `gas_refill`) | flash-lite / 4.8 s |
+
+Handwriting results vary between runs. That is the reason the extraction only pre-fills the form and the admin must confirm every field before Create.
