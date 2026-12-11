@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useActor } from '../../app/actor';
 import { useReferenceData } from '../../app/referenceData';
@@ -14,6 +14,8 @@ import { orderActions, type OrderAction } from './orderActions';
 import { Timeline } from './Timeline';
 import { useAsync } from './useAsync';
 import { WhatsAppPanel } from '../notifications/WhatsAppPanel';
+import { alertsForOrderDetail, alertsAsNote } from '../supervisor/rules';
+import { SupervisorBanner } from '../supervisor/SupervisorBanner';
 
 const ACTION_LABEL: Record<OrderAction, string> = {
   assign: 'Assign technician',
@@ -46,11 +48,12 @@ export function OrderDetailPage({ basePath }: { basePath: string }) {
       </div>
     );
   }
-  return <OrderDetailView detail={state.data} reload={state.reload} back={back} refreshing={state.status === 'loading'} />;
+  return <OrderDetailView detail={state.data} reload={state.reload} back={back} refreshing={state.status === 'loading'} basePath={basePath} />;
 }
 
-function OrderDetailView({ detail, reload, back, refreshing }: {
+function OrderDetailView({ detail, reload, back, refreshing, basePath }: {
   detail: OrderDetail;
+  basePath: string;
   reload: () => void;
   back: React.ReactNode;
   refreshing: boolean;
@@ -61,6 +64,7 @@ function OrderDetailView({ detail, reload, back, refreshing }: {
   const o = detail.order;
   const actions = orderActions(actor.role, o.status);
   const report = detail.service_report;
+  const alerts = useMemo(() => alertsForOrderDetail(detail), [detail]);
 
   const done = () => {
     setOpen(null);
@@ -86,12 +90,13 @@ function OrderDetailView({ detail, reload, back, refreshing }: {
           </>
         }
       />
+      <SupervisorBanner orderNo={o.order_no} alerts={alerts} basePath={basePath} />
       {actor.role === 'technician' && (
         <p className="rounded-md bg-slate-100 px-3 py-2 text-sm text-slate-700">Technicians update jobs from My jobs.</p>
       )}
       {open === 'assign' || open === 'reassign' ? <AssignPanel {...panelProps} /> : null}
       {open === 'reschedule' && <ReschedulePanel {...panelProps} />}
-      {open === 'review' && <ReviewPanel {...panelProps} />}
+      {open === 'review' && <ReviewPanel {...panelProps} suggestedNote={alerts.length > 0 ? alertsAsNote(alerts) : undefined} />}
       {open === 'close' && <ClosePanel {...panelProps} />}
 
       <div className="grid gap-5 lg:grid-cols-3">

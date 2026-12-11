@@ -4,9 +4,10 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 /**
- * Dev only: Vite does not serve /api, so route POST /api/ai/query to the same
- * framework-agnostic handler the Vercel function uses. Env (incl. AI_API_KEY)
- * is read server-side here and never reaches the browser bundle.
+ * Dev only: Vite does not serve /api, so route POST /api/ai/query and
+ * POST /api/ai/extract to the same framework-agnostic handlers the Vercel
+ * functions use. Env (incl. AI_API_KEY) is read server-side here and never
+ * reaches the browser bundle.
  */
 function aiQueryDevApi(): Plugin {
   return {
@@ -14,37 +15,58 @@ function aiQueryDevApi(): Plugin {
     apply: 'serve',
     configureServer(server) {
       const env = { ...loadEnv(server.config.mode, process.cwd(), ''), ...process.env };
-      server.middlewares.use('/api/ai/query', (req, res) => {
-        const send = (status: number, body: unknown) => {
-          res.statusCode = status;
-          res.setHeader('content-type', 'application/json');
-          res.end(JSON.stringify(body));
-        };
-        if (req.method !== 'POST') return send(405, { error: 'method_not_allowed', message: 'Use POST.' });
-        let raw = '';
-        req.on('data', (c: Buffer) => {
-          raw += c.toString('utf8');
-          if (raw.length > 50_000) req.destroy();
-        });
-        req.on('end', async () => {
-          try {
-            const { createDeps } = (await server.ssrLoadModule('/src/features/ai/server/deps.ts')) as typeof import('./src/features/ai/server/deps');
-            const { handle } = (await server.ssrLoadModule('/src/features/ai/server/handler.ts')) as typeof import('./src/features/ai/server/handler');
-            const deps = createDeps(env);
-            if (!deps) return send(503, { error: 'not_configured', message: 'Supabase env vars missing.' });
-            let body: unknown;
-            try {
-              body = JSON.parse(raw || '{}');
-            } catch {
-              return send(400, { error: 'bad_request', message: 'Invalid JSON.' });
+      type Result = { status: number; body: unknown };
+      const route = (path: string, maxChars: number, run: (body: unknown, clientId: string) => Promise<Result>) =>
+        server.middlewares.use(path, (req, res) => {
+          const send = (status: number, body: unknown) => {
+            res.statusCode = status;
+            res.setHeader('content-type', 'application/json');
+            res.end(JSON.stringify(body));
+          };
+          if (req.method !== 'POST') return send(405, { error: 'method_not_allowed', message: 'Use POST.' });
+          let raw = '';
+          let tooBig = false;
+          req.on('data', (c: Buffer) => {
+            if (tooBig) return;
+            raw += c.toString('utf8');
+            if (raw.length > maxChars) {
+              tooBig = true;
+              send(413, { error: 'too_large', message: 'Request body too large.' });
+              req.destroy();
             }
-            const result = await handle(body, deps, { clientId: req.socket.remoteAddress ?? 'dev' });
-            send(result.status, result.body);
-          } catch (e) {
-            server.config.logger.error(`[ai] dev api error: ${e instanceof Error ? e.message : String(e)}`);
-            send(500, { error: 'upstream', message: 'Dev API error (see terminal).' });
-          }
+          });
+          req.on('end', async () => {
+            if (tooBig) return;
+            try {
+              let body: unknown;
+              try {
+                body = JSON.parse(raw || '{}');
+              } catch {
+                return send(400, { error: 'bad_request', message: 'Invalid JSON.' });
+              }
+              const result = await run(body, req.socket.remoteAddress ?? 'dev');
+              send(result.status, result.body);
+            } catch (e) {
+              server.config.logger.error(`[ai] dev api error: ${e instanceof Error ? e.message : String(e)}`);
+              send(500, { error: 'upstream', message: 'Dev API error (see terminal).' });
+            }
+          });
         });
+      const loadDeps = async () =>
+        (await server.ssrLoadModule('/src/features/ai/server/deps.ts')) as typeof import('./src/features/ai/server/deps');
+
+      route('/api/ai/query', 50_000, async (body, clientId) => {
+        const { createDeps } = await loadDeps();
+        const { handle } = (await server.ssrLoadModule('/src/features/ai/server/handler.ts')) as typeof import('./src/features/ai/server/handler');
+        const deps = createDeps(env);
+        if (!deps) return { status: 503, body: { error: 'not_configured', message: 'Supabase env vars missing.' } };
+        return handle(body, deps, { clientId });
+      });
+      // ~4.5 MB like Vercel's body limit (base64 of a 3 MB file + JSON).
+      route('/api/ai/extract', 4_600_000, async (body, clientId) => {
+        const { createExtractDeps } = await loadDeps();
+        const { handleExtract } = (await server.ssrLoadModule('/src/features/ai/server/extract.ts')) as typeof import('./src/features/ai/server/extract');
+        return handleExtract(body, createExtractDeps(env), { clientId });
       });
     },
   };

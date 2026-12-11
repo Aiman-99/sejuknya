@@ -106,18 +106,111 @@ const retryAfter = (body: unknown): number | undefined => {
   return m ? Number(m[1]) : undefined;
 };
 
+/** One part of a document request: text or an inline file (image / PDF). */
+export type DocumentPart = { text: string } | { inlineData: { mimeType: string; data: string } };
+
+export interface JsonRequest {
+  system: string;
+  parts: DocumentPart[];
+  /** Gemini OpenAPI-subset schema (responseSchema). */
+  responseSchema: Record<string, unknown>;
+  signal?: AbortSignal;
+  /** Per model call; defaults to the provider's call timeout. */
+  callTimeoutMs?: number;
+  maxOutputTokens?: number;
+}
+
+export interface JsonResponse {
+  /** Raw JSON text as returned by the model (parse + validate it yourself). */
+  text: string;
+  model: string;
+  finishReason?: string;
+  usage: { inputTokens: number; outputTokens: number };
+}
+
+/** Structured output from a document (Document Understanding). */
+export interface DocumentProvider {
+  readonly name: string;
+  generateJson(req: JsonRequest): Promise<JsonResponse>;
+}
+
+interface GeminiJson {
+  candidates?: { content?: GeminiContent; finishReason?: string }[];
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
+  error?: { message?: string; status?: string };
+}
+
 export function createGeminiProvider(opts: {
   apiKey: string;
   model?: string;
   fetchImpl?: typeof fetch;
   maxOutputTokens?: number;
   callTimeoutMs?: number;
-}): ChatProvider {
+}): ChatProvider & DocumentProvider {
   const fetchImpl = opts.fetchImpl ?? fetch;
-  const callTimeoutMs = opts.callTimeoutMs ?? GEMINI_CALL_TIMEOUT_MS;
+  const defaultTimeoutMs = opts.callTimeoutMs ?? GEMINI_CALL_TIMEOUT_MS;
   const chain = geminiModelChain(opts.model);
   /** Index of the first model that has not failed with a hard error (sticky per instance). */
   let start = 0;
+
+  /** POST generateContent and map HTTP / network failures to ProviderError. */
+  async function post(model: string, body: unknown, signal: AbortSignal | undefined, timeoutMs: number): Promise<GeminiJson> {
+    let res: Response;
+    try {
+      res = await fetchImpl(`${GEMINI_BASE}/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': opts.apiKey },
+        body: JSON.stringify(body),
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
+      });
+    } catch (e) {
+      if (e instanceof Error && (e.name === 'AbortError' || e.name === 'TimeoutError')) {
+        // Overall deadline → stop; per-call timeout → let the next model try.
+        throw new ProviderError(signal?.aborted ? 'timeout' : 'unavailable', `${model} timed out`);
+      }
+      const cause = e instanceof Error ? `${e.name}: ${e.message}${e.cause instanceof Error ? ` (${e.cause.message})` : ''}` : String(e);
+      throw new ProviderError('unavailable', `AI provider unreachable: ${cause}`); // server log only; clients get a generic message
+    }
+    const json = (await res.json().catch(() => ({}))) as GeminiJson;
+    if (!res.ok) {
+      const msg = json.error?.message?.slice(0, 200) ?? `HTTP ${res.status}`;
+      if (res.status === 429) throw new ProviderError('rate_limited', msg, { status: 429, retryAfterSec: retryAfter(json) });
+      if (res.status === 404 || (res.status === 400 && /model/i.test(msg))) throw new ProviderError('bad_model', msg, { status: res.status });
+      if (res.status === 401 || res.status === 403) throw new ProviderError('auth', 'AI key rejected', { status: res.status });
+      if (res.status >= 500) throw new ProviderError('unavailable', msg, { status: res.status });
+      throw new ProviderError('other', msg, { status: res.status });
+    }
+    return json;
+  }
+
+  const usageOf = (json: GeminiJson) => {
+    const u = json.usageMetadata ?? {};
+    return { inputTokens: u.promptTokenCount ?? 0, outputTokens: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0) };
+  };
+  // Gemini 3.x: minimal thinking keeps latency low.
+  const thinking = (model: string) => (/^gemini-3/.test(model) ? { thinkingConfig: { thinkingLevel: 'minimal' } } : {});
+
+  /** Try each model in the chain: skip bad ids for good, move on after 429/5xx/timeouts. */
+  async function withFallback<T>(run: (model: string) => Promise<T>): Promise<T> {
+    let lastErr: ProviderError | undefined;
+    for (let i = start; i < chain.length; i++) {
+      try {
+        return await run(chain[i]);
+      } catch (e) {
+        if (!(e instanceof ProviderError)) throw e;
+        lastErr = e;
+        // Bad model id: skip it for the rest of this instance's life.
+        if (e.kind === 'bad_model') {
+          if (i === start) start = Math.min(i + 1, chain.length - 1);
+          continue;
+        }
+        // Free-tier quotas are per model, and overloads are per model: try the next one.
+        if (e.kind === 'rate_limited' || e.kind === 'unavailable') continue;
+        throw e;
+      }
+    }
+    throw lastErr ?? new ProviderError('other', 'no model available');
+  }
 
   async function call(model: string, req: ChatRequest): Promise<ChatResponse> {
     const body = {
@@ -128,83 +221,48 @@ export function createGeminiProvider(opts: {
       generationConfig: {
         temperature: 0.1,
         maxOutputTokens: opts.maxOutputTokens ?? 2048,
-        // Gemini 3.x: minimal thinking keeps tool-call latency low; the maths happens in SQL anyway.
-        ...(/^gemini-3/.test(model) ? { thinkingConfig: { thinkingLevel: 'minimal' } } : {}),
+        ...thinking(model),
       },
     };
-    let res: Response;
-    try {
-      res = await fetchImpl(`${GEMINI_BASE}/${model}:generateContent`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': opts.apiKey },
-        body: JSON.stringify(body),
-        signal: req.signal
-          ? AbortSignal.any([req.signal, AbortSignal.timeout(callTimeoutMs)])
-          : AbortSignal.timeout(callTimeoutMs),
-      });
-    } catch (e) {
-      if (e instanceof Error && (e.name === 'AbortError' || e.name === 'TimeoutError')) {
-        // Overall deadline → stop; per-call timeout → let the next model try.
-        throw new ProviderError(req.signal?.aborted ? 'timeout' : 'unavailable', `${model} timed out`);
-      }
-      const cause = e instanceof Error ? `${e.name}: ${e.message}${e.cause instanceof Error ? ` (${e.cause.message})` : ''}` : String(e);
-      throw new ProviderError('unavailable', `AI provider unreachable: ${cause}`); // server log only; clients get a generic message
-    }
-    const json = (await res.json().catch(() => ({}))) as {
-      candidates?: { content?: GeminiContent; finishReason?: string }[];
-      usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
-      error?: { message?: string; status?: string };
-    };
-    if (!res.ok) {
-      const msg = json.error?.message?.slice(0, 200) ?? `HTTP ${res.status}`;
-      if (res.status === 429) throw new ProviderError('rate_limited', msg, { status: 429, retryAfterSec: retryAfter(json) });
-      if (res.status === 404 || (res.status === 400 && /model/i.test(msg))) throw new ProviderError('bad_model', msg, { status: res.status });
-      if (res.status === 401 || res.status === 403) throw new ProviderError('auth', 'AI key rejected', { status: res.status });
-      if (res.status >= 500) throw new ProviderError('unavailable', msg, { status: res.status });
-      throw new ProviderError('other', msg, { status: res.status });
-    }
+    const json = await post(model, body, req.signal, defaultTimeoutMs);
     const content = json.candidates?.[0]?.content ?? { role: 'model' as const, parts: [] };
     const parts = content.parts ?? [];
     const toolCalls: ToolCall[] = parts
       .filter((p) => p.functionCall)
       .map((p, i) => ({ id: p.functionCall!.id ?? `gen_${i}`, name: p.functionCall!.name, args: p.functionCall!.args ?? {} }));
     const text = parts.filter((p) => p.text && !p.thought).map((p) => p.text).join('').trim();
-    const u = json.usageMetadata ?? {};
-    return {
-      text,
-      toolCalls,
-      raw: { role: 'model', parts },
-      model,
-      usage: { inputTokens: u.promptTokenCount ?? 0, outputTokens: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0) },
+    return { text, toolCalls, raw: { role: 'model', parts }, model, usage: usageOf(json) };
+  }
+
+  async function callJson(model: string, req: JsonRequest): Promise<JsonResponse> {
+    const body = {
+      systemInstruction: { parts: [{ text: req.system }] },
+      contents: [{ role: 'user', parts: req.parts }],
+      generationConfig: {
+        temperature: 0,
+        maxOutputTokens: req.maxOutputTokens ?? opts.maxOutputTokens ?? 2048,
+        responseMimeType: 'application/json',
+        responseSchema: req.responseSchema,
+        ...thinking(model),
+      },
     };
+    const json = await post(model, body, req.signal, req.callTimeoutMs ?? defaultTimeoutMs);
+    const cand = json.candidates?.[0];
+    const text = (cand?.content?.parts ?? []).filter((p) => p.text && !p.thought).map((p) => p.text).join('').trim();
+    return { text, model, finishReason: cand?.finishReason, usage: usageOf(json) };
   }
 
   return {
     name: 'gemini',
-    async chat(req) {
-      let lastErr: ProviderError | undefined;
-      for (let i = start; i < chain.length; i++) {
-        try {
-          return await call(chain[i], req);
-        } catch (e) {
-          if (!(e instanceof ProviderError)) throw e;
-          lastErr = e;
-          // Bad model id: skip it for the rest of this instance's life.
-          if (e.kind === 'bad_model') {
-            if (i === start) start = Math.min(i + 1, chain.length - 1);
-            continue;
-          }
-          // Free-tier quotas are per model, and overloads are per model: try the next one.
-          if (e.kind === 'rate_limited' || e.kind === 'unavailable') continue;
-          throw e;
-        }
-      }
-      throw lastErr ?? new ProviderError('other', 'no model available');
-    },
+    chat: (req) => withFallback((model) => call(model, req)),
+    generateJson: (req) => withFallback((model) => callJson(model, req)),
   };
 }
 
-export function createProvider(env: Record<string, string | undefined>, fetchImpl?: typeof fetch): ChatProvider | null {
+export function createProvider(
+  env: Record<string, string | undefined>,
+  fetchImpl?: typeof fetch,
+): (ChatProvider & DocumentProvider) | null {
   const provider = (env.AI_PROVIDER ?? 'gemini').trim().toLowerCase();
   const apiKey = env.AI_API_KEY?.trim();
   if (!apiKey) return null;

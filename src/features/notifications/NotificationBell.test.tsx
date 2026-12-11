@@ -67,7 +67,7 @@ describe('NotificationBell', () => {
     expect(within(panel).getByText('SJK-2026-000101')).toBeInTheDocument();
     expect(within(panel).getByText('Customer with a rather long name number 1')).toBeInTheDocument();
     expect(within(panel).getAllByText(/Technician Ali/)).toHaveLength(2);
-    expect(within(panel).getByText('Flagged')).toBeInTheDocument();
+    expect(within(panel).getByText('No photos')).toBeInTheDocument();
 
     await user.click(within(panel).getByText('SJK-2026-000102'));
     expect(router.state.location.pathname).toBe('/manager/orders/SJK-2026-000102');

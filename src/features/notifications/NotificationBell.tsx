@@ -11,6 +11,7 @@ import { useActor } from '../../app/actor';
 import { formatMyt } from '../../lib/dates';
 import { listManagerInbox, markNotification, type ManagerInboxItem } from './api';
 import { panelPosition } from './model';
+import { flagTitlesFromMessage } from '../supervisor/rules';
 
 const POLL_MS = 60_000;
 export function NotificationBell() {
@@ -166,7 +167,7 @@ function ManagerBell() {
               ) : (
                 <ul className="divide-y divide-slate-100">
                   {inbox.items.map((i) => {
-                    const flagged = /Flags:\s*\n-/.test(i.message);
+                    const flags = flagTitlesFromMessage(i.message);
                     return (
                       <li key={i.id}>
                         <Link
@@ -179,11 +180,11 @@ function ManagerBell() {
                         >
                           <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                             <span className="font-mono text-sm font-semibold text-slate-900">{i.order_no ?? 'Order'}</span>
-                            {flagged && (
-                              <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-800 ring-1 ring-red-200 ring-inset">
-                                Flagged
+                            {flags.map((f) => (
+                              <span key={f} className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-800 ring-1 ring-red-200 ring-inset">
+                                <span aria-hidden="true">⚠ </span>{f}
                               </span>
-                            )}
+                            ))}
                           </span>
                           {i.customer_name && <span className="block text-sm text-slate-800">{i.customer_name}</span>}
                           <span className="block text-xs text-slate-500">

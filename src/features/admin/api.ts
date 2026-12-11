@@ -1,6 +1,7 @@
 // Data access for the admin/manager order screens. Writes go through RPCs only.
 import { actorArgs, type Actor } from '../../app/actor';
 import { supabase } from '../../lib/supabase';
+import { alertsForJobRow } from '../supervisor/rules';
 import {
   STORAGE_BUCKET,
   type AssignTechnicianArgs,
@@ -29,20 +30,36 @@ export function sanitizeSearch(q: string): string {
   return q.replace(/[^\p{L}\p{N}\s\-.@'/]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 60);
 }
 
-export async function listOrders(f: OrderListFilters): Promise<{ rows: JobRow[]; total: number }> {
+export async function listOrders(f: OrderListFilters, pageSize = PAGE_SIZE): Promise<{ rows: JobRow[]; total: number }> {
   let q = supabase.from('v_jobs').select('*', { count: 'exact' });
   if (f.statuses.length > 0) q = q.in('status', f.statuses);
   if (f.branchId) q = q.eq('branch_id', f.branchId);
   if (f.technicianId) q = q.eq('technician_id', f.technicianId);
   const s = sanitizeSearch(f.search);
   if (s) q = q.or(`order_no.ilike."%${s}%",customer_name.ilike."%${s}%"`);
-  const from = f.page * PAGE_SIZE;
+  const from = f.page * pageSize;
   const { data, error, count } = await q
     .order('created_at', { ascending: false })
     .order('order_no', { ascending: false })
-    .range(from, from + PAGE_SIZE - 1);
+    .range(from, from + pageSize - 1);
   if (error) throw error;
   return { rows: (data ?? []) as JobRow[], total: count ?? 0 };
+}
+
+/** Rows scanned for the "Flagged only" filter (supervisor rules run in the browser). */
+export const FLAGGED_SCAN_LIMIT = 200;
+
+/**
+ * "Flagged only": fetch up to FLAGGED_SCAN_LIMIT newest rows with the same
+ * filters, keep those with supervisor alerts, then page in the browser.
+ */
+export async function listFlaggedOrders(
+  f: OrderListFilters,
+): Promise<{ rows: JobRow[]; total: number; scanned: number; scanTotal: number }> {
+  const all = await listOrders({ ...f, page: 0 }, FLAGGED_SCAN_LIMIT);
+  const flagged = all.rows.filter((r) => alertsForJobRow(r).length > 0);
+  const from = f.page * PAGE_SIZE;
+  return { rows: flagged.slice(from, from + PAGE_SIZE), total: flagged.length, scanned: all.rows.length, scanTotal: all.total };
 }
 
 export async function getOrderDetail(orderNoOrId: string): Promise<OrderDetail | null> {

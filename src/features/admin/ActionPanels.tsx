@@ -130,7 +130,10 @@ export function ReschedulePanel({ order, onDone, onCancel }: PanelProps) {
   );
 }
 
-export function ReviewPanel({ order, onDone, onCancel }: PanelProps) {
+export function ReviewPanel({ order, onDone, onCancel, suggestedNote }: PanelProps & {
+  /** Supervisor alert text the manager can copy into the note when flagging. */
+  suggestedNote?: string;
+}) {
   const actor = useActor();
   const { busy, run } = useRun(onDone);
   const [flagged, setFlagged] = useState(false);
@@ -155,6 +158,15 @@ export function ReviewPanel({ order, onDone, onCancel }: PanelProps) {
         <input type="checkbox" className="h-4 w-4" checked={flagged} onChange={(e) => setFlagged(e.target.checked)} />
         Flag an issue with this job
       </label>
+      {suggestedNote && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-700">
+          <span>The supervisor raised alerts on this job.</span>
+          <button type="button" className="font-medium text-brand-700 underline hover:text-brand-800"
+            onClick={() => { setFlagged(true); setNote(suggestedNote); setError(undefined); }}>
+            Flag and use alerts as note
+          </button>
+        </div>
+      )}
       <div className="mt-3">
         <Field id="review-note" label="Review note" required={flagged} error={error} hint="Optional unless flagged.">
           <textarea {...fieldAria('review-note', error, true)} rows={2} className={inputClass} value={note}

@@ -23,7 +23,7 @@ export const AdminDetailRoute = () => <RequireRole roles={['admin']}><OrderDetai
 
 export const ManagerQueueRoute = () => (
   <RequireRole roles={['manager']}>
-    <OrderListPage basePath="/manager" title="Review queue" subtitle="Jobs waiting for manager review." defaultStatus="job_done" />
+    <OrderListPage basePath="/manager" title="Review queue" subtitle="Jobs waiting for manager review." defaultStatus="job_done" flaggedFilter />
   </RequireRole>
 );
 export const ManagerOrdersRoute = () => (

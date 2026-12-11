@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useActor } from '../../app/actor';
 import { useReferenceData } from '../../app/referenceData';
@@ -9,6 +9,8 @@ import { toAppError } from '../../lib/errors';
 import { formatRM, parseRMInput } from '../../lib/money';
 import { normalizeMyPhone } from '../../lib/phone';
 import { SERVICE_TYPE_LABEL, SERVICE_TYPES, type ServiceType } from '../../types/domain';
+import { AiBadge, JobSheetUpload } from '../ai/JobSheetUpload';
+import { aiInputClass, type AiMarks } from '../ai/prefill';
 import { createOrder } from './api';
 import {
   EMPTY_ORDER_FORM,
@@ -36,6 +38,8 @@ export function CreateOrderPage() {
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [allBranches, setAllBranches] = useState(false);
+  /** Fields filled from an uploaded job sheet (AI) that the admin has not edited yet. */
+  const [aiMarks, setAiMarks] = useState<AiMarks>({});
 
   const techOptions = useMemo(
     () =>
@@ -54,10 +58,19 @@ export function CreateOrderPage() {
       if (t && t.branch_id !== value) next.technicianId = '';
     }
     setValues(next);
+    if (aiMarks[key]) setAiMarks(({ [key]: _edited, ...rest }) => rest);
     if (submitted) {
       const r = validateOrderForm(next);
       setErrors(r.ok ? {} : r.errors);
     }
+  }
+
+  /** From the job-sheet upload: merge AI values (functional, so typing during the read is kept). */
+  function applyPrefill(patch: Partial<OrderFormValues>, marks: AiMarks) {
+    setValues((v) => ({ ...v, ...patch }));
+    setAiMarks((m) => ({ ...m, ...marks }));
+    // Re-validated on submit; drop stale errors for the fields just filled.
+    setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !(k in patch))));
   }
 
   async function onSubmit(e: FormEvent) {
@@ -88,7 +101,23 @@ export function CreateOrderPage() {
 
   const priceSen = parseRMInput(values.quotedPrice);
   const phoneNorm = values.customerPhone ? normalizeMyPhone(values.customerPhone) : null;
-  const inp = (id: OrderFormField, hint = false) => fieldAria(`f-${id}`, errors[id], hint);
+  const inp = (id: OrderFormField, hint = false) => {
+    const a = fieldAria(`f-${id}`, errors[id], hint);
+    if (!aiMarks[id]) return a;
+    return { ...a, 'aria-describedby': [a['aria-describedby'], `f-${id}-ai`].filter(Boolean).join(' ') };
+  };
+  const cls = (id: OrderFormField, extra = '') => `${inputClass} ${aiInputClass(aiMarks[id])} ${extra}`.trim();
+  /** Wraps a Field and shows the "AI · check" / "AI · please verify" badge on its label row. */
+  const ai = (id: OrderFormField, field: ReactNode) => (
+    <div className="relative">
+      {aiMarks[id] && (
+        <span className="absolute top-0 right-0">
+          <AiBadge confidence={aiMarks[id]} id={`f-${id}-ai`} />
+        </span>
+      )}
+      {field}
+    </div>
+  );
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -97,6 +126,7 @@ export function CreateOrderPage() {
         subtitle="Order No is generated automatically when you save."
         actions={<Link to="/admin" className="tap inline-flex items-center text-sm font-medium text-brand-700 hover:underline">Back to orders</Link>}
       />
+      <JobSheetUpload values={values} onApply={applyPrefill} />
       <form ref={formRef} noValidate onSubmit={onSubmit} className="space-y-5" aria-label="Create order">
         {submitted && Object.keys(errors).length > 0 && (
           <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
@@ -106,46 +136,46 @@ export function CreateOrderPage() {
 
         <Card title="Customer">
           <div className="grid gap-4 md:grid-cols-2">
-            <Field id="f-customerName" label="Customer name" required error={errors.customerName}>
-              <input {...inp('customerName')} className={inputClass} autoComplete="off" value={values.customerName}
+            {ai('customerName', <Field id="f-customerName" label="Customer name" required error={errors.customerName}>
+              <input {...inp('customerName')} className={cls('customerName')} autoComplete="off" value={values.customerName}
                 onChange={(e) => set('customerName', e.target.value)} />
-            </Field>
-            <Field id="f-customerPhone" label="Phone (WhatsApp)" required error={errors.customerPhone}
+            </Field>)}
+            {ai('customerPhone', <Field id="f-customerPhone" label="Phone (WhatsApp)" required error={errors.customerPhone}
               hint={phoneNorm ? `Saved as ${phoneNorm}` : 'Malaysian mobile, e.g. 012-345 6789'}>
-              <input {...inp('customerPhone', true)} type="tel" inputMode="tel" className={inputClass} autoComplete="off"
+              <input {...inp('customerPhone', true)} type="tel" inputMode="tel" className={cls('customerPhone')} autoComplete="off"
                 value={values.customerPhone} onChange={(e) => set('customerPhone', e.target.value)} />
-            </Field>
+            </Field>)}
             <div className="md:col-span-2">
-              <Field id="f-address" label="Service address" required error={errors.address}>
-                <textarea {...inp('address')} rows={2} className={inputClass} value={values.address}
+              {ai('address', <Field id="f-address" label="Service address" required error={errors.address}>
+                <textarea {...inp('address')} rows={2} className={cls('address')} value={values.address}
                   onChange={(e) => set('address', e.target.value)} />
-              </Field>
+              </Field>)}
             </div>
           </div>
         </Card>
 
         <Card title="Job">
           <div className="grid gap-4 md:grid-cols-2">
-            <Field id="f-serviceType" label="Service type" required error={errors.serviceType}>
-              <select {...inp('serviceType')} className={inputClass} value={values.serviceType}
+            {ai('serviceType', <Field id="f-serviceType" label="Service type" required error={errors.serviceType}>
+              <select {...inp('serviceType')} className={cls('serviceType')} value={values.serviceType}
                 onChange={(e) => set('serviceType', e.target.value as ServiceType | '')}>
                 <option value="">Choose…</option>
                 {SERVICE_TYPES.map((s) => <option key={s} value={s}>{SERVICE_TYPE_LABEL[s]}</option>)}
               </select>
-            </Field>
-            <Field id="f-quotedPrice" label="Quoted price (RM)" required error={errors.quotedPrice}
+            </Field>)}
+            {ai('quotedPrice', <Field id="f-quotedPrice" label="Quoted price (RM)" required error={errors.quotedPrice}
               hint={priceSen !== null ? formatRM(priceSen) : 'e.g. 150 or 150.50'}>
               <div className="relative">
                 <span aria-hidden className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-slate-500">RM</span>
-                <input {...inp('quotedPrice', true)} inputMode="decimal" className={`${inputClass} pl-10`} autoComplete="off"
+                <input {...inp('quotedPrice', true)} inputMode="decimal" className={cls('quotedPrice', 'pl-10')} autoComplete="off"
                   value={values.quotedPrice} onChange={(e) => set('quotedPrice', e.target.value)} />
               </div>
-            </Field>
+            </Field>)}
             <div className="md:col-span-2">
-              <Field id="f-problemDescription" label="Problem description" required error={errors.problemDescription}>
-                <textarea {...inp('problemDescription')} rows={3} className={inputClass} value={values.problemDescription}
+              {ai('problemDescription', <Field id="f-problemDescription" label="Problem description" required error={errors.problemDescription}>
+                <textarea {...inp('problemDescription')} rows={3} className={cls('problemDescription')} value={values.problemDescription}
                   onChange={(e) => set('problemDescription', e.target.value)} />
-              </Field>
+              </Field>)}
             </div>
           </div>
         </Card>
@@ -176,10 +206,10 @@ export function CreateOrderPage() {
                 Show technicians from all branches
               </label>
             </Field>
-            <Field id="f-scheduledAt" label="Scheduled date & time (MYT)" error={errors.scheduledAt} hint="Optional.">
-              <input {...inp('scheduledAt', true)} type="datetime-local" className={inputClass} value={values.scheduledAt}
+            {ai('scheduledAt', <Field id="f-scheduledAt" label="Scheduled date & time (MYT)" error={errors.scheduledAt} hint="Optional.">
+              <input {...inp('scheduledAt', true)} type="datetime-local" className={cls('scheduledAt')} value={values.scheduledAt}
                 onChange={(e) => set('scheduledAt', e.target.value)} />
-            </Field>
+            </Field>)}
             <div className="md:col-span-2">
               <Field id="f-adminNotes" label="Admin notes" error={errors.adminNotes} hint="Shared with the technician.">
                 <textarea {...inp('adminNotes', true)} rows={2} className={inputClass} value={values.adminNotes}

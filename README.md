@@ -28,13 +28,13 @@ Sejuknya is an internal operations tool for a fictional air-conditioner service 
 | Bonus · KPI Dashboard | ✅ Done | Cards (jobs completed, total RM, postponed/rescheduled, average job value, open jobs) with change vs the previous period; technician leaderboard; jobs per day; 6-week trend; breakdown by service type and by branch; branch filter and week stepper |
 | AI · Operations Query Window | ✅ Done | `/manager/ask`: Gemini function calling over 6 whitelisted read tools; answers state the date range and cite order numbers; "How I got this" panel; refusals; English and Malay |
 | AI · Operational Insight (overload) | ✅ Done | "Which technician might be overloaded this week?" answered from `workload_stats` (completed jobs vs team average). The dashboard leaderboard shows the same rule as a badge |
-| AI · Workflow Supervisor | 🟡 Partial | Rule-based flags only: the manager's WhatsApp message on completion flags *final > 1.5× quoted* and *no photos*. The manager can flag a job with a note during review. There is no separate supervisor screen and no AI-written explanation |
-| AI · Document Understanding | ❌ Not built | Cut by plan to protect the core modules |
+| AI · Workflow Supervisor | ✅ Done | Rules flag completed jobs: *final > 1.5× quoted*, *no photos*, *done in under 15 min*, *extra charges without remarks*. Alerts show as chips in the review queue and order lists (with a "Flagged only" filter), as a banner on the order detail, in the bell and in the manager's WhatsApp message. **Explain with AI** asks the model to explain the issues from the order's data. The rules work without AI ([src/features/supervisor/](src/features/supervisor/)) |
+| AI · Document Understanding | ✅ Done | Admin → New order → **Upload job sheet (AI)**: a photo or PDF is read by Gemini into a strict JSON schema (customer, phone, address, service type, details, amount, date) with per-field confidence. The form is **pre-filled, never saved**: AI fields are badged and low-confidence ones are marked "please verify" until the admin clicks Create. Three fictional sample sheets are in [public/samples/](public/samples/). 24/24 fields correct on the samples ([docs/ai.md](docs/ai.md)) |
 | Basic auth (bonus) | ❌ Not built | Mock role switch only (allowed by the brief). See [Limitations](#7-other-limitations-challenges-and-assumptions) |
 
 ---
 
-## 2. Demo walkthrough (about 3 minutes)
+## 2. Demo walkthrough (about 4 minutes)
 
 The role switch is in the header. Seed data is relative to the current date, so "today", "this week" and "last week" all have data.
 
@@ -46,7 +46,9 @@ The role switch is in the header. Seed data is relative to the current date, so 
 | 4 | Ali | Same job | The WhatsApp panel shows the customer message in the brief's template. The link is a real `<a>` that opens WhatsApp / WhatsApp Web |
 | 5 | **Manager** | Review queue (or the bell icon) | The new job is waiting. Open it to see the report, attachments, payment and the manager message (with flags if any). Mark reviewed (optionally flagged), then Close |
 | 6 | Manager | Dashboard | This week's cards, the leaderboard (Bala carries the "above team average" badge in the seed) and the charts |
-| 7 | Manager | Ask AI | Click the example chips: "What jobs did technician Ali complete last week?", "Which technician might be overloaded this week?". Expand "How I got this". Then try "delete all orders" and see it refused |
+| 7 | Manager | Review queue → **Flagged only** | Alert chips such as "⚠ Over quote" and "No photos". Open one: the Supervisor banner explains the issue; click **Explain with AI** |
+| 8 | Admin | New order → **Upload job sheet (AI)** | Click "Try a sample job sheet" (or download one from `/samples/`) and upload it. Fields pre-fill with "AI · check" badges; nothing is saved until Create |
+| 9 | Manager | Ask AI | Click the example chips: "What jobs did technician Ali complete last week?", "Which technician might be overloaded this week?". Expand "How I got this". Then try "delete all orders" and see it refused |
 
 Seed shortcuts: John has an over-quoted job (RM 150 → RM 800), Yusoff has a job done with no photos, and Hafiz has a flagged review. These are in the review queue / all orders.
 
@@ -63,7 +65,7 @@ Seed shortcuts: John has an over-quoted job (RM 150 → RM 800), Yusoff has a jo
 | AI | Google Gemini free tier, `gemini-3.5-flash-lite` | Free and about 1–3 s per answer. `gemini-4-hydrogen` was tried and rejected because answers took 23–42 s. The model is an env var (`AI_MODEL`) behind a provider adapter |
 | Charts | Recharts | Simple, declarative |
 | Validation | zod | AI tool arguments are validated and clamped |
-| Tests | Vitest + Testing Library (156 tests). SQL behaviour was checked in PGlite during development | Fast and runs without a DB |
+| Tests | Vitest + Testing Library (223 tests). SQL behaviour was checked in PGlite during development | Fast and runs without a DB |
 
 ---
 
@@ -247,7 +249,8 @@ Ranges understood: today, yesterday, this/last week, this/last month, last 7/30 
 - **WhatsApp "sent" means a person tapped the link.** There is no delivery confirmation.
 - **Seeded attachments** use placeholder paths (`seed/...`), so their files do not open. Files uploaded during the demo do open.
 - **Supabase free projects pause** after about 7 days without activity. The demo may need a wake-up.
-- **Workflow Supervisor is partial**; there is no 15-minute "too fast" flag in the UI and no AI explanation.
+- **Demo scale.** The brief describes 5 branches and 40+ technician teams; the seed has all 5 branches but 8 technicians, which is enough to show the workflow, the leaderboard and the overload insight.
+- **Document Understanding** handles files up to 3 MB in the browser (Vercel's request size limit) and doesn't extract branch or technician; the admin picks those. On the free tier the fallback model can take up to about 20 s when the primary is busy.
 
 **Challenges**
 

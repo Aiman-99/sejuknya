@@ -5,14 +5,18 @@ import { Button, EmptyState, ErrorState, inputClass, LoadingState, PageHeader, S
 import { formatMyt } from '../../lib/dates';
 import { formatDbMoney } from '../../lib/money';
 import { STATUS_LABEL, STATUS_ORDER } from '../../lib/status';
-import { ORDER_STATUSES, SERVICE_TYPE_LABEL, type OrderStatus } from '../../types/domain';
-import { listOrders, PAGE_SIZE } from './api';
+import { ORDER_STATUSES, SERVICE_TYPE_LABEL, type JobRow, type OrderStatus } from '../../types/domain';
+import { FLAGGED_SCAN_LIMIT, listFlaggedOrders, listOrders, PAGE_SIZE } from './api';
+import { AlertChips } from '../supervisor/AlertChips';
+import { alertsForJobRow } from '../supervisor/rules';
 import { useAsync } from './useAsync';
 
 const isStatus = (s: string): s is OrderStatus => (ORDER_STATUSES as readonly string[]).includes(s);
 
-export function OrderListPage({ basePath, title, subtitle, defaultStatus, actions }: {
+export function OrderListPage({ basePath, title, subtitle, defaultStatus, actions, flaggedFilter = false }: {
   basePath: string;
+  /** Show the "Flagged only" (supervisor alerts) toggle. */
+  flaggedFilter?: boolean;
   title: string;
   subtitle?: string;
   /** Status filter applied when the URL has none (e.g. the manager review queue). */
@@ -31,6 +35,7 @@ export function OrderListPage({ basePath, title, subtitle, defaultStatus, action
   const technicianId = params.get('tech');
   const search = params.get('q') ?? '';
   const page = Math.max(0, Number(params.get('page') ?? '0') || 0);
+  const flaggedOnly = flaggedFilter && params.get('flagged') === '1';
 
   const [searchInput, setSearchInput] = useState(search);
   const [syncedSearch, setSyncedSearch] = useState(search);
@@ -59,9 +64,12 @@ export function OrderListPage({ basePath, title, subtitle, defaultStatus, action
   }, [searchInput]);
 
   const statusKey = statuses.join(',');
-  const state = useAsync(
-    () => listOrders({ statuses, branchId, technicianId, search, page }),
-    [statusKey, branchId, technicianId, search, page],
+  const state = useAsync<{ rows: JobRow[]; total: number; scanned?: number; scanTotal?: number }>(
+    () => {
+      const f = { statuses, branchId, technicianId, search, page };
+      return flaggedOnly ? listFlaggedOrders(f) : listOrders(f);
+    },
+    [statusKey, branchId, technicianId, search, page, flaggedOnly],
   );
 
   const setStatus = (s: OrderStatus | null) => update({ status: s ?? (defaultStatus ? 'all' : null) });
@@ -72,7 +80,8 @@ export function OrderListPage({ basePath, title, subtitle, defaultStatus, action
 
   const total = state.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const hasFilters = statuses.length > 0 || branchId || technicianId || search;
+  const hasFilters = statuses.length > 0 || branchId || technicianId || search || flaggedOnly;
+  const truncated = state.data?.scanTotal !== undefined && state.data.scanTotal > (state.data.scanned ?? 0);
 
   return (
     <div>
@@ -93,6 +102,15 @@ export function OrderListPage({ basePath, title, subtitle, defaultStatus, action
               </button>
             );
           })}
+          {flaggedFilter && (
+            <>
+              <span aria-hidden="true" className="mx-1 self-center text-slate-300">|</span>
+              <button type="button" className={chip(flaggedOnly)} aria-pressed={flaggedOnly}
+                onClick={() => update({ flagged: flaggedOnly ? null : '1' })}>
+                <span aria-hidden="true">⚠ </span>Flagged only
+              </button>
+            </>
+          )}
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
@@ -135,7 +153,7 @@ export function OrderListPage({ basePath, title, subtitle, defaultStatus, action
       ) : state.data ? (
         <div aria-busy={state.status === 'loading'} className={state.status === 'loading' ? 'opacity-60' : ''}>
           <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
-            <table className="w-full min-w-[720px] text-left text-sm">
+            <table className="w-full min-w-[720px] md:min-w-[860px] text-left text-sm">
               <caption className="sr-only">Orders, newest first</caption>
               <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600 uppercase">
                 <tr>
@@ -143,13 +161,16 @@ export function OrderListPage({ basePath, title, subtitle, defaultStatus, action
                   <th scope="col" className="px-4 py-2.5 font-medium">Customer</th>
                   <th scope="col" className="px-4 py-2.5 font-medium">Service</th>
                   <th scope="col" className="px-4 py-2.5 font-medium">Status</th>
+                  <th scope="col" className="hidden px-4 py-2.5 font-medium md:table-cell">Alerts</th>
                   <th scope="col" className="px-4 py-2.5 font-medium">Technician</th>
                   <th scope="col" className="px-4 py-2.5 font-medium">Scheduled</th>
                   <th scope="col" className="px-4 py-2.5 text-right font-medium">Amount</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {state.data.rows.map((r) => (
+                {state.data.rows.map((r) => {
+                  const alerts = alertsForJobRow(r);
+                  return (
                   <tr key={r.order_id} className="hover:bg-slate-50">
                     <td className="px-4 py-2.5 whitespace-nowrap">
                       <Link to={`${basePath}/orders/${encodeURIComponent(r.order_no)}`}
@@ -157,6 +178,7 @@ export function OrderListPage({ basePath, title, subtitle, defaultStatus, action
                         {r.order_no}
                       </Link>
                       <div className="text-xs text-slate-500">{formatMyt(r.created_at)}</div>
+                      {alerts.length > 0 && <div className="mt-1 md:hidden"><AlertChips alerts={alerts} /></div>}
                     </td>
                     <td className="px-4 py-2.5">
                       <div className="text-slate-900">{r.customer_name}</div>
@@ -165,8 +187,9 @@ export function OrderListPage({ basePath, title, subtitle, defaultStatus, action
                     <td className="px-4 py-2.5 whitespace-nowrap">{SERVICE_TYPE_LABEL[r.service_type]}</td>
                     <td className="px-4 py-2.5">
                       <StatusBadge status={r.status} />
-                      {r.review_flagged && <span className="ml-1 text-xs font-medium text-red-700">Flagged</span>}
+                      {r.review_flagged && <span className="ml-1 text-xs font-medium text-red-700">Flagged by manager</span>}
                     </td>
+                    <td className="hidden px-4 py-2.5 md:table-cell"><AlertChips alerts={alerts} /></td>
                     <td className="px-4 py-2.5">{r.technician_name ?? <span className="text-slate-400">Unassigned</span>}</td>
                     <td className="px-4 py-2.5 whitespace-nowrap">{formatMyt(r.scheduled_at)}</td>
                     <td className="px-4 py-2.5 text-right whitespace-nowrap tabular-nums">
@@ -174,13 +197,15 @@ export function OrderListPage({ basePath, title, subtitle, defaultStatus, action
                       {r.final_amount === null && <div className="text-xs text-slate-400">quoted</div>}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
             <span role="status">
-              {total} order{total === 1 ? '' : 's'} · page {page + 1} of {pages}
+              {total} {flaggedOnly ? 'flagged ' : ''}order{total === 1 ? '' : 's'} · page {page + 1} of {pages}
+              {truncated && ` · checked the newest ${FLAGGED_SCAN_LIMIT}`}
             </span>
             <div className="flex gap-2">
               <Button variant="secondary" disabled={page === 0} onClick={() => update({ page: String(page - 1) }, false)}>

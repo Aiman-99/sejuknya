@@ -5,6 +5,7 @@
 // the Vite dev server and tests alike.
 import type { AiLogEntry, HandlerDeps } from './handler.js';
 import { AnswerCache, RateLimiter } from './handler.js';
+import type { ExtractDeps } from './extract.js';
 import { createProvider } from './provider.js';
 import type { DataSource, ReadRpc, TechnicianInfo } from './tools.js';
 
@@ -89,5 +90,19 @@ export function createDeps(env: Env, fetchImpl: typeof fetch = fetch): HandlerDe
     log: createLogger(url, anonKey, fetchImpl),
     cache,
     limiter,
+  };
+}
+
+// Document Understanding (/api/ai/extract): the provider plus optional logging.
+// Supabase is not needed to read a document, so it works without it (no log).
+const extractLimiter = new RateLimiter(6);
+
+export function createExtractDeps(env: Env, fetchImpl: typeof fetch = fetch): ExtractDeps {
+  const url = env.SUPABASE_URL ?? env.VITE_SUPABASE_URL;
+  const anonKey = env.SUPABASE_ANON_KEY ?? env.VITE_SUPABASE_ANON_KEY;
+  return {
+    provider: createProvider(env, fetchImpl),
+    log: url && anonKey ? createLogger(url, anonKey, fetchImpl) : undefined,
+    limiter: extractLimiter,
   };
 }
